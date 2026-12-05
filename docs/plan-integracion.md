@@ -155,8 +155,13 @@ Orden recomendado: **Fase 0 → 1 → 2 → 3 → 4**. La Fase 1 corrige errores
 - `DELETE` en catálogo con control de uso: cada módulo que guarda un id de tipo publica un `UsoCatalogo` (bean interno) que cuenta sus registros; si la suma no es cero, 409 con el detalle ("está en uso (barricas: 1, botellas: 2)"). Así catálogo no depende de los demás módulos.
 - De paso: un parámetro con valor no convertible (`?estado=RARO`, fecha mal formada) da 400 con el nombre del parámetro, y `/error` queda abierto en `SecurityConfig` (antes esos errores acababan en 401).
 
-### 2.2 Panel de alertas
-- Endpoint `GET /api/panel` con: barricas bajo umbral (`findBajoUmbral` ya existe), materiales con poco stock (añadir umbral a corcho, cánula, etiqueta), tareas en `ERROR` y tareas pendientes de hoy.
+### 2.2 Panel de alertas — HECHO
+- Módulo de orquestación `panel` con `GET /api/panel` (`PanelResponse`):
+  - `barricasBajoUmbral`.
+  - `stockBajo`: corchos, cánulas, etiquetas, productos enológicos y materiales auxiliares en su umbral o por debajo, cada uno con `tipo` (el mismo valor que el escaneo) y ordenados por margen sobre el umbral. El umbral ya existía en todos los materiales: no hizo falta migración.
+  - `productosCaducados` y `productosPorCaducar` (próximos `bodega.panel.dias-caducidad` días, 30 por defecto).
+  - `tareasConError` (las `bodega.panel.max-tareas-error` más recientes, 20 por defecto) y `totalTareasConError`.
+  - `tareasPendientesHoy`: pendientes hasta el final de hoy, incluidas las vencidas que el planificador no ha ejecutado.
 
 ---
 
