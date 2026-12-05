@@ -10,6 +10,17 @@ public interface CatalogoService {
 
     CatalogoResponse findById(TipoCatalogo catalogo, Long id);
 
+    /**
+     * Para los módulos que guardan un id de tipo: no hace nada con id nulo (campo opcional).
+     *
+     * @throws jakarta.persistence.EntityNotFoundException (404) si el tipo no existe en ese catálogo
+     */
+    default void comprobarExiste(TipoCatalogo catalogo, Long id) {
+        if (id != null) {
+            findById(catalogo, id);
+        }
+    }
+
     CatalogoResponse create(TipoCatalogo catalogo, String nombre);
 
     CatalogoResponse update(TipoCatalogo catalogo, Long id, String nombre);

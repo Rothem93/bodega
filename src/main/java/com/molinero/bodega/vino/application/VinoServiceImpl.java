@@ -43,8 +43,8 @@ public class VinoServiceImpl implements VinoService {
     }
     private void map(Vino v, VinoRequest r) {
         // Lanzan EntityNotFoundException (404) si el tipo o el lote no existen; antes se guardaba el id suelto.
-        if (r.tipoUvaId() != null) catalogo.findById(TipoCatalogo.UVA, r.tipoUvaId());
-        if (r.tipoVinoId() != null) catalogo.findById(TipoCatalogo.VINO, r.tipoVinoId());
+        catalogo.comprobarExiste(TipoCatalogo.UVA, r.tipoUvaId());
+        catalogo.comprobarExiste(TipoCatalogo.VINO, r.tipoVinoId());
         if (r.loteId() != null) lotes.findById(r.loteId());
         v.setNombre(r.nombre()); v.setDescripcion(r.descripcion()); v.setCoste(r.coste());
         v.setTipoUvaId(r.tipoUvaId()); v.setTipoVinoId(r.tipoVinoId()); v.setLoteId(r.loteId()); v.setCodigoBarras(codigos.reservar(TipoCodigo.VINO, v.getId(), r.codigoBarras()));

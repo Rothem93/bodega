@@ -1,5 +1,7 @@
 package com.molinero.bodega.material_auxiliar.application;
 
+import com.molinero.bodega.catalogo.CatalogoService;
+import com.molinero.bodega.catalogo.TipoCatalogo;
 import com.molinero.bodega.codigobarras.CodigoBarrasService;
 import com.molinero.bodega.codigobarras.TipoCodigo;
 import com.molinero.bodega.material_auxiliar.*;
@@ -18,6 +20,7 @@ import java.util.List;
 public class MaterialAuxiliarServiceImpl implements MaterialAuxiliarService {
     private final MaterialAuxiliarRepository repository;
     private final CodigoBarrasService codigos;
+    private final CatalogoService catalogo;
 
     @Override public Page<MaterialAuxiliarResponse> findAll(Pageable pageable) {
         return repository.findAll(pageable).map(MaterialAuxiliarResponse::from);
@@ -53,7 +56,7 @@ public class MaterialAuxiliarServiceImpl implements MaterialAuxiliarService {
     }
     private void map(MaterialAuxiliar m, MaterialAuxiliarRequest r) {
         m.setNombre(r.nombre()); m.setCantidad(r.cantidad()); m.setUmbralWarning(r.umbralWarning());
-        m.setTipoMaterialAuxiliarId(r.tipoMaterialAuxiliarId()); m.setCodigoBarras(codigos.reservar(TipoCodigo.MATERIAL_AUXILIAR, m.getId(), r.codigoBarras()));
+        catalogo.comprobarExiste(TipoCatalogo.MATERIAL_AUXILIAR, r.tipoMaterialAuxiliarId()); m.setTipoMaterialAuxiliarId(r.tipoMaterialAuxiliarId()); m.setCodigoBarras(codigos.reservar(TipoCodigo.MATERIAL_AUXILIAR, m.getId(), r.codigoBarras()));
     }
 
     /** Apunta el código de barras de la entidad ya guardada (y con id) en el registro común. */

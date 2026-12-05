@@ -37,6 +37,9 @@ class BarricaServiceTest {
     @Mock
     private CodigoBarrasService codigos;
 
+    @Mock
+    private com.molinero.bodega.catalogo.CatalogoService catalogo;
+
     @InjectMocks
     private BarricaServiceImpl barricaService;
 

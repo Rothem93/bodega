@@ -96,7 +96,7 @@ Orden recomendado: **Fase 0 → 1 → 2 → 3 → 4**. La Fase 1 corrige errores
 > - Frontend: el formulario de vinos tiene desplegables de tipo de uva, tipo de vino y lote; el embotellado muestra el error del backend y el código de la botella.
 > - Cubierto por `EmbotellarServiceTest`, `BotellaServiceTest` y `EmbotellarIntegrationTest`; comprobado con el jar y peticiones HTTP.
 >
-> Al guardar un vino se comprueba que existen el tipo de uva, el tipo de vino y el lote (404). Pendiente: los demás `tipoXxxId` (barrica, corcho, cánula, etiqueta…) siguen sin comprobarse, y borrar un lote no mira si lo usa un vino. El prefijo `BOT-` queda reservado para los códigos generados de las botellas: `CodigoBarrasService.reservar` rechaza (409) un código escrito a mano que empiece así, salvo el propio de la botella (`CodigoBarrasService.codigoBotella(id)`).
+> Al guardar un vino se comprueba que existen el tipo de uva, el tipo de vino y el lote (404). Los `tipoXxxId` de barrica, corcho, cánula, etiqueta, producto enológico y material auxiliar también se comprueban al guardar (404), con `CatalogoService.comprobarExiste`. Borrar un lote que usa algún vino da 409 (`Referenciable.LOTE`, contado por `UsoEntidadVino`). El prefijo `BOT-` queda reservado para los códigos generados de las botellas: `CodigoBarrasService.reservar` rechaza (409) un código escrito a mano que empiece así, salvo el propio de la botella (`CodigoBarrasService.codigoBotella(id)`).
 - **Problema**:
   - `tipoUvaId` y `tipoVinoId` vienen del cliente (`accion/application/EmbotellarServiceImpl.java:63,66`) en vez de salir del vino o del lote; pueden contradecir al vino.
   - La botella creada no tiene `codigoBarras`, así que no se puede escanear aunque el escáner la busca.

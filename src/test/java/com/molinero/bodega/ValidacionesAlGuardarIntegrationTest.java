@@ -80,6 +80,35 @@ class ValidacionesAlGuardarIntegrationTest {
         assertThat(corchoService.findById(corcho).cantidad()).isEqualTo(10);
     }
 
+    @Test
+    void tipoInexistenteEnCualquierModulo_da404() {
+        assertThatThrownBy(() -> corchoService.create(new CorchoRequest("Corcho", 1, null, 999_999L, null)))
+                .isInstanceOf(EntityNotFoundException.class).hasMessageContaining("Tipos de corcho");
+        assertThatThrownBy(() -> etiquetaService.create(
+                new EtiquetaRequest("Frontal", 1, null, PosicionEtiqueta.DELANTERA, 999_999L, null)))
+                .isInstanceOf(EntityNotFoundException.class);
+        assertThatThrownBy(() -> barricaService.create(new BarricaRequest("B", new BigDecimal("225"), BigDecimal.ZERO,
+                null, null, null, null, 999_999L, null, null)))
+                .isInstanceOf(EntityNotFoundException.class);
+
+        var tipo = catalogoService.create(TipoCatalogo.CORCHO, "Corcho de prueba").id();
+        assertThat(corchoService.create(new CorchoRequest("Corcho", 1, null, tipo, null)).tipoCorchoId()).isEqualTo(tipo);
+    }
+
+    @Test
+    void loteConVinos_noSeBorra_ySinVinosSi() {
+        var lote = loteService.create(new LoteRequest("L-USO", 2024, null, null, null, null)).id();
+        var vino = vinoService.create(vino(null, null, lote)).id();
+
+        assertThatThrownBy(() -> loteService.delete(lote))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessage("No se puede borrar el lote 'L-USO': está en uso (vinos: 1)");
+
+        vinoService.delete(vino);
+        loteService.delete(lote);
+        assertThatThrownBy(() -> loteService.findById(lote)).isInstanceOf(EntityNotFoundException.class);
+    }
+
     private static BotellaRequest botella(String codigo) {
         return new BotellaRequest(null, null, 12, null, null, null, null, null, null, null, null, codigo);
     }

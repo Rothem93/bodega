@@ -1,5 +1,7 @@
 package com.molinero.bodega.canula.application;
 
+import com.molinero.bodega.catalogo.CatalogoService;
+import com.molinero.bodega.catalogo.TipoCatalogo;
 import com.molinero.bodega.codigobarras.CodigoBarrasService;
 import com.molinero.bodega.codigobarras.TipoCodigo;
 import com.molinero.bodega.uso.Referenciable;
@@ -19,6 +21,7 @@ import java.util.List;
 public class CanulaServiceImpl implements CanulaService {
     private final CanulaRepository canulaRepository;
     private final CodigoBarrasService codigos;
+    private final CatalogoService catalogo;
     private final UsosService usos;
 
     @Override public Page<CanulaResponse> findAll(Pageable p) { return canulaRepository.findAll(p).map(CanulaResponse::from); }
@@ -42,7 +45,7 @@ public class CanulaServiceImpl implements CanulaService {
         c.setCantidad(n); canulaRepository.save(c);
     }
     private Canula entity(Long id) { return canulaRepository.findById(id).orElseThrow(() -> new EntityNotFoundException("Cánula no encontrada: " + id)); }
-    private void map(Canula c, CanulaRequest r) { c.setNombre(r.nombre()); c.setCantidad(r.cantidad()); c.setUmbralWarning(r.umbralWarning()); c.setTipoCanulaId(r.tipoCanulaId()); c.setCodigoBarras(codigos.reservar(TipoCodigo.CANULA, c.getId(), r.codigoBarras())); }
+    private void map(Canula c, CanulaRequest r) { c.setNombre(r.nombre()); c.setCantidad(r.cantidad()); c.setUmbralWarning(r.umbralWarning()); catalogo.comprobarExiste(TipoCatalogo.CANULA, r.tipoCanulaId()); c.setTipoCanulaId(r.tipoCanulaId()); c.setCodigoBarras(codigos.reservar(TipoCodigo.CANULA, c.getId(), r.codigoBarras())); }
 
     /** Apunta el código de barras de la entidad ya guardada (y con id) en el registro común. */
     private Canula registrar(Canula entidad) {

@@ -3,6 +3,8 @@ package com.molinero.bodega.lote.application;
 import com.molinero.bodega.codigobarras.CodigoBarrasService;
 import com.molinero.bodega.codigobarras.TipoCodigo;
 import com.molinero.bodega.lote.*;
+import com.molinero.bodega.uso.Referenciable;
+import com.molinero.bodega.uso.UsosService;
 import com.molinero.bodega.lote.domain.Lote;
 import com.molinero.bodega.lote.infrastructure.persistence.LoteRepository;
 import jakarta.persistence.EntityNotFoundException;
@@ -16,6 +18,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class LoteServiceImpl implements LoteService {
     private final LoteRepository loteRepository;
     private final CodigoBarrasService codigos;
+    private final UsosService usos;
 
     @Override public Page<LoteResponse> findAll(Pageable p) { return loteRepository.findAll(p).map(LoteResponse::from); }
     @Override public LoteResponse findById(Long id) { return LoteResponse.from(entity(id)); }
@@ -36,8 +39,9 @@ public class LoteServiceImpl implements LoteService {
         map(l, r); return LoteResponse.from(registrar(loteRepository.save(l)));
     }
     @Override @Transactional public void delete(Long id) {
-        if (!loteRepository.existsById(id)) throw new EntityNotFoundException("Lote no encontrado: " + id);
-        loteRepository.deleteById(id); codigos.liberar(TipoCodigo.LOTE, id);
+        var lote = entity(id);
+        usos.comprobarSinUsos(Referenciable.LOTE, id, lote.getCodigo());  // vinos
+        loteRepository.delete(lote); codigos.liberar(TipoCodigo.LOTE, id);
     }
     private Lote entity(Long id) { return loteRepository.findById(id).orElseThrow(() -> new EntityNotFoundException("Lote no encontrado: " + id)); }
     private void map(Lote l, LoteRequest r) { l.setCodigo(r.codigo()); l.setAnoCosecha(r.anoCosecha()); l.setVinedo(r.vinedo()); l.setVariedad(r.variedad()); l.setObservaciones(r.observaciones()); l.setCodigoBarras(codigos.reservar(TipoCodigo.LOTE, l.getId(), r.codigoBarras())); }

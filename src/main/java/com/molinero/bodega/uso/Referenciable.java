@@ -7,7 +7,8 @@ public enum Referenciable {
     CORCHO("el corcho"),
     CANULA("la cánula"),
     ETIQUETA("la etiqueta"),
-    BOTELLA("la botella");
+    BOTELLA("la botella"),
+    LOTE("el lote");
 
     private final String articulo;
 

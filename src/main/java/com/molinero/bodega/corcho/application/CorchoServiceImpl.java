@@ -1,5 +1,7 @@
 package com.molinero.bodega.corcho.application;
 
+import com.molinero.bodega.catalogo.CatalogoService;
+import com.molinero.bodega.catalogo.TipoCatalogo;
 import com.molinero.bodega.codigobarras.CodigoBarrasService;
 import com.molinero.bodega.codigobarras.TipoCodigo;
 import com.molinero.bodega.uso.Referenciable;
@@ -19,6 +21,7 @@ import java.util.List;
 public class CorchoServiceImpl implements CorchoService {
     private final CorchoRepository corchoRepository;
     private final CodigoBarrasService codigos;
+    private final CatalogoService catalogo;
     private final UsosService usos;
 
     @Override public Page<CorchoResponse> findAll(Pageable pageable) {
@@ -51,7 +54,7 @@ public class CorchoServiceImpl implements CorchoService {
         c.setCantidad(nuevo); corchoRepository.save(c);
     }
     private Corcho entity(Long id) { return corchoRepository.findById(id).orElseThrow(() -> new EntityNotFoundException("Corcho no encontrado: " + id)); }
-    private void map(Corcho c, CorchoRequest r) { c.setNombre(r.nombre()); c.setCantidad(r.cantidad()); c.setUmbralWarning(r.umbralWarning()); c.setTipoCorchoId(r.tipoCorchoId()); c.setCodigoBarras(codigos.reservar(TipoCodigo.CORCHO, c.getId(), r.codigoBarras())); }
+    private void map(Corcho c, CorchoRequest r) { c.setNombre(r.nombre()); c.setCantidad(r.cantidad()); c.setUmbralWarning(r.umbralWarning()); catalogo.comprobarExiste(TipoCatalogo.CORCHO, r.tipoCorchoId()); c.setTipoCorchoId(r.tipoCorchoId()); c.setCodigoBarras(codigos.reservar(TipoCodigo.CORCHO, c.getId(), r.codigoBarras())); }
 
     /** Apunta el código de barras de la entidad ya guardada (y con id) en el registro común. */
     private Corcho registrar(Corcho entidad) {

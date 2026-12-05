@@ -27,7 +27,7 @@ class UsoEntidadTarea implements UsoEntidad {
             case CORCHO -> repository.countByEstadoAndCorchoId(PENDIENTE, id);
             case CANULA -> repository.countByEstadoAndCanulaId(PENDIENTE, id);
             case ETIQUETA -> repository.contarConEtiqueta(PENDIENTE, id);
-            case BOTELLA -> 0;
+            case BOTELLA, LOTE -> 0;
         };
     }
 

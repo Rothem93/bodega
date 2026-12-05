@@ -1,5 +1,7 @@
 package com.molinero.bodega.etiqueta.application;
 
+import com.molinero.bodega.catalogo.CatalogoService;
+import com.molinero.bodega.catalogo.TipoCatalogo;
 import com.molinero.bodega.codigobarras.CodigoBarrasService;
 import com.molinero.bodega.codigobarras.TipoCodigo;
 import com.molinero.bodega.uso.Referenciable;
@@ -19,6 +21,7 @@ import java.util.List;
 public class EtiquetaServiceImpl implements EtiquetaService {
     private final EtiquetaRepository etiquetaRepository;
     private final CodigoBarrasService codigos;
+    private final CatalogoService catalogo;
     private final UsosService usos;
 
     @Override public Page<EtiquetaResponse> findAll(Pageable p) { return etiquetaRepository.findAll(p).map(EtiquetaResponse::from); }
@@ -42,7 +45,7 @@ public class EtiquetaServiceImpl implements EtiquetaService {
         e.setCantidad(n); etiquetaRepository.save(e);
     }
     private Etiqueta entity(Long id) { return etiquetaRepository.findById(id).orElseThrow(() -> new EntityNotFoundException("Etiqueta no encontrada: " + id)); }
-    private void map(Etiqueta e, EtiquetaRequest r) { e.setNombre(r.nombre()); e.setCantidad(r.cantidad()); e.setUmbralWarning(r.umbralWarning()); e.setPosicion(r.posicion()); e.setTipoEtiquetaId(r.tipoEtiquetaId()); e.setCodigoBarras(codigos.reservar(TipoCodigo.ETIQUETA, e.getId(), r.codigoBarras())); }
+    private void map(Etiqueta e, EtiquetaRequest r) { e.setNombre(r.nombre()); e.setCantidad(r.cantidad()); e.setUmbralWarning(r.umbralWarning()); e.setPosicion(r.posicion()); catalogo.comprobarExiste(TipoCatalogo.ETIQUETA, r.tipoEtiquetaId()); e.setTipoEtiquetaId(r.tipoEtiquetaId()); e.setCodigoBarras(codigos.reservar(TipoCodigo.ETIQUETA, e.getId(), r.codigoBarras())); }
 
     /** Apunta el código de barras de la entidad ya guardada (y con id) en el registro común. */
     private Etiqueta registrar(Etiqueta entidad) {

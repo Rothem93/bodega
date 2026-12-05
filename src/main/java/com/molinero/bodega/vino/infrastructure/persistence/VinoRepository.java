@@ -10,4 +10,6 @@ public interface VinoRepository extends JpaRepository<Vino, Long> {
     long countByTipoUvaId(Long tipoId);
 
     long countByTipoVinoId(Long tipoId);
+
+    long countByLoteId(Long loteId);
 }

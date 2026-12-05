@@ -1,5 +1,7 @@
 package com.molinero.bodega.producto_enologico.application;
 
+import com.molinero.bodega.catalogo.CatalogoService;
+import com.molinero.bodega.catalogo.TipoCatalogo;
 import com.molinero.bodega.codigobarras.CodigoBarrasService;
 import com.molinero.bodega.codigobarras.TipoCodigo;
 import com.molinero.bodega.producto_enologico.*;
@@ -19,6 +21,7 @@ import java.util.List;
 public class ProductoEnologicoServiceImpl implements ProductoEnologicoService {
     private final ProductoEnologicoRepository repository;
     private final CodigoBarrasService codigos;
+    private final CatalogoService catalogo;
 
     @Override public Page<ProductoEnologicoResponse> findAll(Pageable pageable) {
         return repository.findAll(pageable).map(ProductoEnologicoResponse::from);
@@ -54,7 +57,7 @@ public class ProductoEnologicoServiceImpl implements ProductoEnologicoService {
     }
     private void map(ProductoEnologico p, ProductoEnologicoRequest r) {
         p.setNombre(r.nombre()); p.setCantidad(r.cantidad()); p.setFechaCaducidad(r.fechaCaducidad());
-        p.setUmbralWarning(r.umbralWarning()); p.setTipoProductoEnologicoId(r.tipoProductoEnologicoId());
+        p.setUmbralWarning(r.umbralWarning()); catalogo.comprobarExiste(TipoCatalogo.PRODUCTO_ENOLOGICO, r.tipoProductoEnologicoId()); p.setTipoProductoEnologicoId(r.tipoProductoEnologicoId());
         p.setCodigoBarras(codigos.reservar(TipoCodigo.PRODUCTO_ENOLOGICO, p.getId(), r.codigoBarras()));
     }
 

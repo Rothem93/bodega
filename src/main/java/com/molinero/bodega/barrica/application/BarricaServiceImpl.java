@@ -1,5 +1,7 @@
 package com.molinero.bodega.barrica.application;
 
+import com.molinero.bodega.catalogo.CatalogoService;
+import com.molinero.bodega.catalogo.TipoCatalogo;
 import com.molinero.bodega.codigobarras.CodigoBarrasService;
 import com.molinero.bodega.codigobarras.TipoCodigo;
 import com.molinero.bodega.barrica.BarricaRequest;
@@ -27,6 +29,7 @@ public class BarricaServiceImpl implements BarricaService {
 
     private final BarricaRepository barricaRepository;
     private final CodigoBarrasService codigos;
+    private final CatalogoService catalogo;
     private final UsosService usos;
     private final VinoService vinoService;
 
@@ -156,7 +159,7 @@ public class BarricaServiceImpl implements BarricaService {
         barrica.setFechaVaciado(request.fechaVaciado());
         barrica.setGraduacion(request.graduacion());
         barrica.setUmbralWarning(request.umbralWarning());
-        barrica.setTipoBarricaId(request.tipoBarricaId());
+        catalogo.comprobarExiste(TipoCatalogo.BARRICA, request.tipoBarricaId()); barrica.setTipoBarricaId(request.tipoBarricaId());
         if (request.vinoId() != null) {
             vinoService.findById(request.vinoId()); // EntityNotFoundException (404) si no existe
         }
