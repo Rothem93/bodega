@@ -40,7 +40,7 @@ Orden recomendado: **Fase 0 → 1 → 2 → 3 → 4**. La Fase 1 corrige errores
 
 > Resuelto: `api.service.ts` y `auth.service.ts` (que también fijaba la URL) usan `environment.apiUrl`, la ruta relativa `/api`. `ng serve` la reenvía al backend con `proxy.conf.js` (por defecto `http://localhost:8080`; otro puerto con `BODEGA_API_URL`). El build de producción no contiene `localhost:8080`; los únicos `localhost` que quedan son de la librería `html5-qrcode`, que comprueba si la cámara va en contexto seguro. Comprobado en el navegador: login, listados, desplegables del catálogo y alta de un vino pasan por `localhost:4200/api` sin errores en consola.
 >
-> Pendiente: para producción falta decidir cómo se sirve el frontend en el mismo dominio que la API (proxy inverso o empaquetarlo como recursos estáticos de Spring Boot).
+> Decidido y resuelto: el frontend va dentro del jar. El `pom.xml` copia el build de Angular a `static/`; `FrontendConfig` reenvía a `index.html` las rutas del SPA (un `/api/...` inexistente da 404 y un `.js` que falta también), y `SecurityConfig` deja libres esos GET. Cubierto por `FrontendIntegrationTest`; comprobado con el jar: enlace directo a `/tareas?estado=PENDIENTE`, login y API en el mismo puerto, sin errores en consola. Pendiente: el build de Maven no lanza el de Angular (no hay `frontend-maven-plugin`), hay que ejecutar `npm run build` antes de `./mvnw package`.
 - **Problema**: `frontend/src/app/shared/api.service.ts:5` fija `http://localhost:8080/api`.
 - **Cambio**: usar `environment.ts` / `environment.prod.ts` o un proxy de `ng serve` (`proxy.conf.json`) con ruta relativa `/api`.
 - **Aceptación**: el build de producción no contiene `localhost`.

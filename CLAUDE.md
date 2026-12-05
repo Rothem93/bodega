@@ -29,6 +29,8 @@ BODEGA_API_URL=http://localhost:18080 npx ng serve   # backend en otro puerto
 npx ng build
 ```
 
+Producción: el frontend va dentro del jar. Primero `npm run build` en `frontend/` y después `./mvnw package` en la raíz: el `pom.xml` copia `frontend/dist/bodega-frontend/browser` a `static/` del classpath. Si no se ha construido el frontend, el jar sale solo con la API, sin avisar.
+
 ```bash
 npm test          # ng test con el builder Jest de Angular (experimental en Angular 19): sin navegador, jsdom
 ```
@@ -69,7 +71,7 @@ Convenciones:
 ## Arquitectura frontend
 
 - Componentes standalone con template inline y signals; rutas con `loadComponent` en `app.routes.ts`, todas bajo `LayoutComponent` protegido por `authGuard`. La ruta por defecto es `/panel` (alertas y acceso al escáner).
-- `shared/api.service.ts` es el único cliente HTTP: métodos genéricos `getPage/get/post/put/delete` sobre `environment.apiUrl` (`src/environments/environment.ts`), que es la ruta relativa `/api`: en desarrollo la resuelve el proxy de `ng serve` y en producción el frontend se sirve en el mismo dominio que la API. `auth.service.ts` usa la misma base. El CORS del backend (solo `http://localhost:4200`) solo hace falta si se llama a la API desde otro origen.
+- `shared/api.service.ts` es el único cliente HTTP: métodos genéricos `getPage/get/post/put/delete` sobre `environment.apiUrl` (`src/environments/environment.ts`), que es la ruta relativa `/api`: en desarrollo la resuelve el proxy de `ng serve` y en producción el frontend lo sirve el propio jar. `FrontendConfig` (paquete raíz) responde con `index.html` a las rutas del SPA (sin extensión y fuera de `/api`), y `SecurityConfig` deja libres los GET que no son de `/api/**` ni de `/h2-console/**`. `auth.service.ts` usa la misma base. El CORS del backend (solo `http://localhost:4200`) solo hace falta si se llama a la API desde otro origen.
 - `auth/`: el token JWT se guarda en el cliente y `auth.interceptor.ts` lo añade a cada petición.
 - El escáner usa `html5-qrcode` (import dinámico), acepta `?codigo=` y redirige según `tipo` con el mapa `RUTA_POR_TIPO` de `shared/rutas.ts`; al añadir una entidad escaneable hay que añadir su valor a `TipoCodigo`, conectar su servicio al registro y tocar ese mapa y el `switch` de `EscaneoController`.
 - Hay pantallas para las entidades de inventario, embotellar (que también programa tareas EMBOTELLADO), ventas, tareas, catálogo y panel de inicio.

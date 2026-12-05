@@ -141,6 +141,17 @@
 	</dependencyManagement>
 
 	<build>
+		<resources>
+			<resource>
+				<directory>src/main/resources</directory>
+			</resource>
+			<!-- Frontend dentro del jar: el build de Angular (npm run build en frontend/) se copia a static/.
+			     Si no se ha construido, el directorio no existe y el jar sale solo con la API. -->
+			<resource>
+				<directory>frontend/dist/bodega-frontend/browser</directory>
+				<targetPath>static</targetPath>
+			</resource>
+		</resources>
 		<plugins>
 			<plugin>
 				<groupId>org.springframework.boot</groupId>

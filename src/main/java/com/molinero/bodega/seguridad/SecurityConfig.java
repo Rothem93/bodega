@@ -54,6 +54,12 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.POST, "/api/**").authenticated()
                         .requestMatchers(HttpMethod.PUT, "/api/**").authenticated()
                         .requestMatchers(HttpMethod.DELETE, "/api/**").authenticated()
+                        .requestMatchers("/api/**").authenticated()
+                        // Si la consola H2 está activa, su permitAll de arriba va antes y gana.
+                        .requestMatchers("/h2-console/**").authenticated()
+                        // El frontend empaquetado en el jar (index.html, JS, CSS y rutas del SPA): no lleva datos,
+                        // la API sigue protegida por las reglas de arriba.
+                        .requestMatchers(HttpMethod.GET, "/**").permitAll()
                         .anyRequest().authenticated()
                 )
                 .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class)
