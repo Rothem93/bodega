@@ -15,6 +15,7 @@ import { AuthService } from '../auth/auth.service';
       <div class="nav-links" [class.open]="menuOpen()">
         <a routerLink="/scanner" routerLinkActive="active" (click)="menuOpen.set(false)">Scanner</a>
         <a routerLink="/embotellar" routerLinkActive="active" (click)="menuOpen.set(false)">Embotellar</a>
+        <a routerLink="/ventas" routerLinkActive="active" (click)="menuOpen.set(false)">Ventas</a>
         <a routerLink="/barricas" routerLinkActive="active" (click)="menuOpen.set(false)">Barricas</a>
         <a routerLink="/botellas" routerLinkActive="active" (click)="menuOpen.set(false)">Botellas</a>
         <a routerLink="/vinos" routerLinkActive="active" (click)="menuOpen.set(false)">Vinos</a>
@@ -50,7 +51,8 @@ import { AuthService } from '../auth/auth.service';
       font-size: 22px; cursor: pointer; margin-left: auto;
       padding: 4px 8px;
     }
-    .nav-links { flex: 1; display: flex; gap: 4px; }
+    /* Con muchas secciones no caben en pantallas medianas: scroll propio en vez de ensanchar la página. */
+    .nav-links { flex: 1; display: flex; gap: 4px; min-width: 0; overflow-x: auto; scrollbar-width: thin; }
     .nav-links a {
       color: rgba(255,255,255,0.8);
       text-decoration: none;
@@ -59,6 +61,7 @@ import { AuthService } from '../auth/auth.service';
       font-size: 14px;
       transition: background 0.2s;
       cursor: pointer;
+      white-space: nowrap;
     }
     .nav-links a:hover { background: rgba(255,255,255,0.15); color: white; }
     .nav-links a.active { background: rgba(255,255,255,0.25); color: white; font-weight: 600; }
@@ -78,6 +81,7 @@ import { AuthService } from '../auth/auth.service';
         gap: 2px;
         z-index: 999;
         box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+        overflow-x: visible;
       }
       .nav-links.open { display: flex; }
       .nav-links a { padding: 10px 16px; font-size: 15px; border-radius: 6px; }

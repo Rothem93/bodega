@@ -169,11 +169,12 @@ Orden recomendado: **Fase 0 → 1 → 2 → 3 → 4**. La Fase 1 corrige errores
 
 Todas como componentes standalone con signals, igual que las existentes, y enlazadas en `layout.component.ts` y `app.routes.ts`.
 
-### 3.1 Ventas (`/ventas`)
-- Listado paginado con filtros de fecha.
-- Alta: elegir botella (con stock visible), cantidad y precio; mostrar el error 409 de stock insuficiente.
-- Borrado con confirmación (el backend devuelve el stock).
-- Acceso rápido desde la ficha de botella y desde el escáner.
+### 3.1 Ventas (`/ventas`) — HECHO
+- Listado paginado con filtros de fecha y botella, y franja de resumen del periodo (unidades, importe y desglose por mes y vino de `GET /api/ventas/resumen`).
+- Alta: solo botellas con stock, cantidad con el disponible a la vista y total calculado; el 409 de stock insuficiente y los 400 de validación se muestran en el formulario (`mensajeError` en `api.service.ts`, reutilizable en las demás pantallas).
+- Borrado con confirmación que avisa de que el stock vuelve a la botella.
+- Accesos rápidos: botones "Vender" y "Ventas" en el listado de botellas y "Vender" en el escáner cuando el código es de una botella (`/ventas?botellaId=N&nueva=1`).
+- De paso: la barra de navegación ya no ensancha la página en pantallas medianas (los enlaces tienen scroll propio).
 
 ### 3.2 Tareas (`/tareas`)
 - Listado con chips de estado (PENDIENTE, EN_PROCESO, COMPLETADA, ERROR, CANCELADA) y `errorDetalle` visible.

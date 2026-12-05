@@ -49,7 +49,12 @@ declare const Html5Qrcode: any;
               <span class="badge badge-{{ resultado()!.tipo }}">{{ resultado()!.tipo | uppercase }}</span>
               <strong style="margin-left: 8px; font-size: 18px">{{ resultado()!.nombre }}</strong>
             </div>
-            <button class="btn btn-primary btn-sm" (click)="irADetalle()">Ver detalle</button>
+            <div style="display:flex; gap:8px">
+              @if (resultado()!.tipo === 'botella') {
+                <button class="btn btn-success btn-sm" (click)="vender()">Vender</button>
+              }
+              <button class="btn btn-primary btn-sm" (click)="irADetalle()">Ver detalle</button>
+            </div>
           </div>
           <div style="margin-top: 12px">
             <pre style="background: #f5f5f5; padding: 12px; border-radius: 4px; overflow-x: auto; font-size: 13px">{{ resultado()!.detalle | json }}</pre>
@@ -131,6 +136,11 @@ export class ScannerComponent implements OnDestroy {
       producto_enologico: '/productos-enologicos'
     };
     this.router.navigate([rutas[r.tipo] || '/']);
+  }
+
+  vender() {
+    const r = this.resultado();
+    if (r) this.router.navigate(['/ventas'], { queryParams: { botellaId: r.id, nueva: 1 } });
   }
 
   ngOnDestroy() {

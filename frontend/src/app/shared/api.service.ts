@@ -13,17 +13,34 @@ export interface Page<T> {
   size: number;
 }
 
+export type Filtros = Record<string, string | number | null | undefined>;
+
+function conFiltros(params: HttpParams, filtros: Filtros): HttpParams {
+  for (const [clave, valor] of Object.entries(filtros)) {
+    if (valor !== null && valor !== undefined && valor !== '') params = params.set(clave, valor);
+  }
+  return params;
+}
+
+/** Mensaje de un error del backend (ProblemDetail): detalle y, si es de validación, los campos. */
+export function mensajeError(err: any, porDefecto = 'No se pudo completar la operación'): string {
+  const problema = err?.error;
+  const errores: string[] = Array.isArray(problema?.errores) ? problema.errores : [];  // ["cantidad: debe ser mayor que 0", …]
+  return [problema?.detail, ...errores].filter(Boolean).join(' · ') || porDefecto;
+}
+
 @Injectable({ providedIn: 'root' })
 export class ApiService {
   constructor(private http: HttpClient) {}
 
-  getPage<T>(path: string, page = 0, size = 20): Observable<Page<T>> {
-    const params = new HttpParams().set('page', page).set('size', size);
+  /** {@code filtros}: parámetros extra de la consulta; los vacíos no se envían. */
+  getPage<T>(path: string, page = 0, size = 20, filtros: Filtros = {}): Observable<Page<T>> {
+    const params = conFiltros(new HttpParams().set('page', page).set('size', size), filtros);
     return this.http.get<Page<T>>(`${BASE}/${path}`, { params });
   }
 
-  get<T>(path: string): Observable<T> {
-    return this.http.get<T>(`${BASE}/${path}`);
+  get<T>(path: string, filtros: Filtros = {}): Observable<T> {
+    return this.http.get<T>(`${BASE}/${path}`, { params: conFiltros(new HttpParams(), filtros) });
   }
 
   post<T>(path: string, body: unknown): Observable<T> {

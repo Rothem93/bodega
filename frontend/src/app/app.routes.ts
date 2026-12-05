@@ -19,6 +19,7 @@ export const routes: Routes = [
       { path: 'lotes', loadComponent: () => import('./lote/lote-list.component').then(m => m.LoteListComponent) },
       { path: 'productos-enologicos', loadComponent: () => import('./producto-enologico/producto-enologico-list.component').then(m => m.ProductoEnologicoListComponent) },
       { path: 'materiales-auxiliares', loadComponent: () => import('./material-auxiliar/material-auxiliar-list.component').then(m => m.MaterialAuxiliarListComponent) },
+      { path: 'ventas', loadComponent: () => import('./venta/venta-list.component').then(m => m.VentaListComponent) },
       { path: 'embotellar', loadComponent: () => import('./embotellar/embotellar.component').then(m => m.EmbotellarComponent) },
     ]
   },

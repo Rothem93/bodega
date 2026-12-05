@@ -43,6 +43,7 @@ body {
 .btn-warning { background: #f57f17; color: white; }
 
 .btn-sm { padding: 4px 10px; font-size: 12px; }
+.btn.disabled { opacity: 0.5; pointer-events: none; }
 
 table {
   width: 100%;

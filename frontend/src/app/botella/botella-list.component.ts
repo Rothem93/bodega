@@ -1,6 +1,7 @@
 import { Component, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { CommonModule } from '@angular/common';
+import { RouterLink } from '@angular/router';
 import { ApiService, Page } from '../shared/api.service';
 
 interface Botella {
@@ -14,7 +15,7 @@ interface Botella {
 @Component({
   selector: 'app-botella-list',
   standalone: true,
-  imports: [FormsModule, CommonModule],
+  imports: [FormsModule, CommonModule, RouterLink],
   template: `
     <div class="card">
       <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px">
@@ -33,6 +34,10 @@ interface Botella {
               <td>{{ b.vinoId ?? '-' }}</td>
               <td><code>{{ b.codigoBarras ?? '-' }}</code></td>
               <td>
+                <a class="btn btn-success btn-sm" [routerLink]="['/ventas']" [queryParams]="{ botellaId: b.id, nueva: 1 }"
+                   [class.disabled]="b.cantidad < 1" style="margin-right:4px; text-decoration:none">Vender</a>
+                <a class="btn btn-secondary btn-sm" [routerLink]="['/ventas']" [queryParams]="{ botellaId: b.id }"
+                   style="margin-right:4px; text-decoration:none">Ventas</a>
                 <button class="btn btn-secondary btn-sm" (click)="openForm(b)">Editar</button>
                 <button class="btn btn-danger btn-sm" (click)="eliminar(b.id)" style="margin-left:4px">Eliminar</button>
               </td>
