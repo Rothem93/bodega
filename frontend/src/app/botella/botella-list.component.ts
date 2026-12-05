@@ -1,9 +1,12 @@
-import { Component, OnInit, signal } from '@angular/core';
+import { Component, OnInit, computed, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { CommonModule } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { ApiService, Page, mensajeError } from '../shared/api.service';
 import { editarDesdeUrl } from '../shared/editar-desde-url';
+
+interface Opcion { id: number; nombre: string; }
+interface Etiqueta extends Opcion { posicion: 'DELANTERA' | 'TRASERA'; }
 
 interface Botella {
   id: number; fechaEmbotellado: string | null; fechaParaVenta: string | null;
@@ -25,7 +28,7 @@ interface Botella {
       </div>
       @if (errorListado()) { <div class="alert alert-error">{{ errorListado() }}</div> }
       <div class="table-responsive"><table>
-        <thead><tr><th>ID</th><th>Cantidad</th><th>F. Embotellado</th><th>F. Para Venta</th><th>Vino ID</th><th>Cód. Barras</th><th>Acciones</th></tr></thead>
+        <thead><tr><th>ID</th><th>Cantidad</th><th>F. Embotellado</th><th>F. Para Venta</th><th>Vino</th><th>Cód. Barras</th><th>Acciones</th></tr></thead>
         <tbody>
           @for (b of items(); track b.id) {
             <tr>
@@ -33,7 +36,7 @@ interface Botella {
               <td>{{ b.cantidad }}</td>
               <td>{{ b.fechaEmbotellado ? (b.fechaEmbotellado | date:'short') : '-' }}</td>
               <td>{{ b.fechaParaVenta ?? '-' }}</td>
-              <td>{{ b.vinoId ?? '-' }}</td>
+              <td>{{ nombreVino(b.vinoId) }}</td>
               <td><code>{{ b.codigoBarras ?? '-' }}</code></td>
               <td>
                 <a class="btn btn-success btn-sm" [routerLink]="['/ventas']" [queryParams]="{ botellaId: b.id, nueva: 1 }"
@@ -69,12 +72,27 @@ interface Botella {
               <div class="form-group"><label>Código de Barras</label><input [(ngModel)]="form.codigoBarras" name="codigoBarras"></div>
             </div>
             <div class="form-row">
-              <div class="form-group"><label>Vino ID</label><input type="number" [(ngModel)]="form.vinoId" name="vinoId"></div>
+              <div class="form-group"><label>Vino</label>
+                <select [(ngModel)]="form.vinoId" name="vinoId">
+                  <option [ngValue]="null">-</option>
+                  @for (v of vinos(); track v.id) { <option [ngValue]="v.id">{{ v.nombre }}</option> }
+                </select>
+              </div>
               <div class="form-group"><label>F. Para Venta</label><input type="date" [(ngModel)]="form.fechaParaVenta" name="fechaParaVenta"></div>
             </div>
             <div class="form-row">
-              <div class="form-group"><label>Etiqueta Delantera ID</label><input type="number" [(ngModel)]="form.etiquetaDelanteraId" name="etiquetaDelanteraId"></div>
-              <div class="form-group"><label>Etiqueta Trasera ID</label><input type="number" [(ngModel)]="form.etiquetaTraseraId" name="etiquetaTraseraId"></div>
+              <div class="form-group"><label>Etiqueta delantera</label>
+                <select [(ngModel)]="form.etiquetaDelanteraId" name="etiquetaDelanteraId">
+                  <option [ngValue]="null">-</option>
+                  @for (e of delanteras(); track e.id) { <option [ngValue]="e.id">{{ e.nombre }}</option> }
+                </select>
+              </div>
+              <div class="form-group"><label>Etiqueta trasera</label>
+                <select [(ngModel)]="form.etiquetaTraseraId" name="etiquetaTraseraId">
+                  <option [ngValue]="null">-</option>
+                  @for (e of traseras(); track e.id) { <option [ngValue]="e.id">{{ e.nombre }}</option> }
+                </select>
+              </div>
             </div>
             @if (errorForm()) { <div class="alert alert-error">{{ errorForm() }}</div> }
             <div style="display:flex; gap:8px; margin-top:16px">
@@ -98,12 +116,26 @@ export class BotellaListComponent implements OnInit {
   errorListado = signal<string | null>(null);
   editing = signal(false);
   editId = 0;
+  /** Vinos y etiquetas para los desplegables; antes se escribía el id a mano. */
+  vinos = signal<Opcion[]>([]);
+  private etiquetas = signal<Etiqueta[]>([]);
+  delanteras = computed(() => this.etiquetas().filter(e => e.posicion === 'DELANTERA'));
+  traseras = computed(() => this.etiquetas().filter(e => e.posicion === 'TRASERA'));
   form: any = this.emptyForm();
 
   constructor(private api: ApiService) {
     editarDesdeUrl<Botella>('botellas', b => this.openForm(b));
   }
-  ngOnInit() { this.load(0); }
+  ngOnInit() {
+    this.load(0);
+    this.api.getPage<Opcion>('vinos', 0, 500).subscribe(p => this.vinos.set(p.content));
+    this.api.getPage<Etiqueta>('etiquetas', 0, 500).subscribe(p => this.etiquetas.set(p.content));
+  }
+
+  nombreVino(id: number | null): string {
+    if (id == null) return '-';
+    return this.vinos().find(v => v.id === id)?.nombre ?? `#${id}`;
+  }
 
   emptyForm() {
     return { cantidad: 0, vinoId: null, etiquetaDelanteraId: null, etiquetaTraseraId: null,

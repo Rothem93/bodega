@@ -35,6 +35,8 @@ public class CanulaServiceImpl implements CanulaService {
     }
     @Override public List<CanulaResponse> findBajoUmbral() { return canulaRepository.findBajoUmbral().stream().map(CanulaResponse::from).toList(); }
     @Override @Transactional public void decrementarCantidad(Long id, int cantidad) {
+        // Un valor negativo sumaría stock en vez de restarlo; las peticiones ya lo validan, esto protege las llamadas internas.
+        if (cantidad <= 0) throw new IllegalArgumentException("La cantidad debe ser positiva: " + cantidad);
         var c = entity(id); int n = c.getCantidad() - cantidad;
         if (n < 0) throw new IllegalStateException("Stock insuficiente de cánula '%s' (disponible: %d, solicitado: %d)".formatted(c.getNombre(), c.getCantidad(), cantidad));
         c.setCantidad(n); canulaRepository.save(c);

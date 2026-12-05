@@ -82,7 +82,7 @@ Orden recomendado: **Fase 0 → 1 → 2 → 3 → 4**. La Fase 1 corrige errores
 
 ### 1.4 Validaciones de cantidad en ventas — HECHO
 
-> Resuelto: `@Positive` en cantidad de venta, `litrosPorBotella` de embotellado, capacidad de barrica y `cantidad` de tarea; `@PositiveOrZero` en precio de venta, stocks, umbrales, graduación y coste de vino. Cubierto por `ValidacionCantidadesTest` y `VentaValidacionIntegrationTest`. La cantidad de una barrica ya no puede superar su capacidad al crearla o editarla (409). Pendiente: los métodos `decrementarCantidad` no rechazan valores negativos si se les llama desde código interno.
+> Resuelto: `@Positive` en cantidad de venta, `litrosPorBotella` de embotellado, capacidad de barrica y `cantidad` de tarea; `@PositiveOrZero` en precio de venta, stocks, umbrales, graduación y coste de vino. Cubierto por `ValidacionCantidadesTest` y `VentaValidacionIntegrationTest`. La cantidad de una barrica ya no puede superar su capacidad al crearla o editarla (409). Los `decrementarCantidad` e `incrementarCantidad` rechazan cantidades no positivas con `IllegalArgumentException` (500: es un fallo de programación, las peticiones ya las validan).
 - **Problema**: `VentaRequest.cantidad` (`venta/VentaRequest.java:9`) solo tiene `@NotNull`. Una venta con cantidad negativa pasa la comprobación de stock y **aumenta** las botellas. Lo mismo con `precioUnitario` negativo.
 - **Cambio**: `@Positive` en `cantidad` y `@PositiveOrZero` en `precioUnitario`. Revisar el resto de `Request` con cantidades (corcho, cánula, etiqueta, barrica…) y aplicar lo mismo.
 - **Aceptación**: tests de validación devuelven 400 para valores negativos.
@@ -96,7 +96,7 @@ Orden recomendado: **Fase 0 → 1 → 2 → 3 → 4**. La Fase 1 corrige errores
 > - Frontend: el formulario de vinos tiene desplegables de tipo de uva, tipo de vino y lote; el embotellado muestra el error del backend y el código de la botella.
 > - Cubierto por `EmbotellarServiceTest`, `BotellaServiceTest` y `EmbotellarIntegrationTest`; comprobado con el jar y peticiones HTTP.
 >
-> Al guardar un vino se comprueba que existen el tipo de uva, el tipo de vino y el lote (404). Pendiente: los demás `tipoXxxId` (barrica, corcho, cánula, etiqueta…) siguen sin comprobarse, y borrar un lote no mira si lo usa un vino. Un código `BOT-…` puesto a mano en otra entidad chocaría con el generado (lo resuelve la unicidad global de la tarea 1.7).
+> Al guardar un vino se comprueba que existen el tipo de uva, el tipo de vino y el lote (404). Pendiente: los demás `tipoXxxId` (barrica, corcho, cánula, etiqueta…) siguen sin comprobarse, y borrar un lote no mira si lo usa un vino. El prefijo `BOT-` queda reservado para los códigos generados de las botellas: `CodigoBarrasService.reservar` rechaza (409) un código escrito a mano que empiece así, salvo el propio de la botella (`CodigoBarrasService.codigoBotella(id)`).
 - **Problema**:
   - `tipoUvaId` y `tipoVinoId` vienen del cliente (`accion/application/EmbotellarServiceImpl.java:63,66`) en vez de salir del vino o del lote; pueden contradecir al vino.
   - La botella creada no tiene `codigoBarras`, así que no se puede escanear aunque el escáner la busca.
@@ -132,7 +132,7 @@ Orden recomendado: **Fase 0 → 1 → 2 → 3 → 4**. La Fase 1 corrige errores
 > - `GlobalExceptionHandler` traduce `DataIntegrityViolationException` (dos peticiones simultáneas con el mismo código) a 409 sin exponer el mensaje de la base de datos.
 > - Cubierto por `CodigoBarrasIntegrationTest`, `BotellaServiceTest` y `EmbotellarIntegrationTest`; comprobado con el jar y peticiones HTTP.
 >
-> Los formularios de inventario muestran ahora el error del backend (409 por código repetido, errores de validación campo a campo) dentro del modal, y el 409 al borrar algo en uso encima del listado (`corcho-list.component.spec.ts`). Los `findByCodigoBarras` de cada servicio ya no los usa el escaneo; se mantienen como API.
+> Los formularios de inventario muestran ahora el error del backend (409 por código repetido, errores de validación campo a campo) dentro del modal, y el 409 al borrar algo en uso encima del listado (`corcho-list.component.spec.ts`). Los `findByCodigoBarras` de cada servicio ya no los usa el escaneo; se mantienen como API pública (`GET /api/<recurso>/codigo-barras/{codigo}`). El formulario de botellas elige vino y etiquetas en desplegables (las etiquetas filtradas por posición) en lugar de pedir el id.
 - **Problema**: `EscaneoController` hace hasta 9 consultas seguidas y usa `EntityNotFoundException` para saltar a la siguiente.
 - **Cambio**: métodos `Optional<...> buscarPorCodigoBarras` en cada servicio, o una tabla/índice único `codigo_barras(codigo, tipo, entidad_id)` que garantice que un código no se repite entre entidades (hoy la unicidad es solo por tabla).
 - **Aceptación**: un código repetido en dos tablas se rechaza al guardar; el escaneo hace una consulta.

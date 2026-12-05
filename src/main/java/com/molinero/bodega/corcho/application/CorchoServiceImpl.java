@@ -44,6 +44,8 @@ public class CorchoServiceImpl implements CorchoService {
         return corchoRepository.findBajoUmbral().stream().map(CorchoResponse::from).toList();
     }
     @Override @Transactional public void decrementarCantidad(Long id, int cantidad) {
+        // Un valor negativo sumaría stock en vez de restarlo; las peticiones ya lo validan, esto protege las llamadas internas.
+        if (cantidad <= 0) throw new IllegalArgumentException("La cantidad debe ser positiva: " + cantidad);
         var c = entity(id); int nuevo = c.getCantidad() - cantidad;
         if (nuevo < 0) throw new IllegalStateException("Stock insuficiente de corcho '%s' (disponible: %d, solicitado: %d)".formatted(c.getNombre(), c.getCantidad(), cantidad));
         c.setCantidad(nuevo); corchoRepository.save(c);

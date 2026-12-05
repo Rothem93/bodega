@@ -83,6 +83,8 @@ public class BarricaServiceImpl implements BarricaService {
     @Override
     @Transactional
     public void decrementarCantidad(Long id, BigDecimal litros) {
+        // Un valor negativo sumaría stock en vez de restarlo; las peticiones ya lo validan, esto protege las llamadas internas.
+        if (litros.signum() <= 0) throw new IllegalArgumentException("La cantidad debe ser positiva: " + litros);
         var barrica = findEntityById(id);
         BigDecimal nuevaCantidad = barrica.getCantidad().subtract(litros);
         if (nuevaCantidad.compareTo(BigDecimal.ZERO) < 0) {

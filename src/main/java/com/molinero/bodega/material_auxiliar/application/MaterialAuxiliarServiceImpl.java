@@ -41,6 +41,8 @@ public class MaterialAuxiliarServiceImpl implements MaterialAuxiliarService {
         return repository.findBajoUmbral().stream().map(MaterialAuxiliarResponse::from).toList();
     }
     @Override @Transactional public void decrementarCantidad(Long id, int cantidad) {
+        // Un valor negativo sumaría stock en vez de restarlo; las peticiones ya lo validan, esto protege las llamadas internas.
+        if (cantidad <= 0) throw new IllegalArgumentException("La cantidad debe ser positiva: " + cantidad);
         var m = entity(id); int nuevo = m.getCantidad() - cantidad;
         if (nuevo < 0) throw new IllegalStateException("Stock insuficiente de material auxiliar '%s' (disponible: %d, solicitado: %d)".formatted(m.getNombre(), m.getCantidad(), cantidad));
         m.setCantidad(nuevo); repository.save(m);

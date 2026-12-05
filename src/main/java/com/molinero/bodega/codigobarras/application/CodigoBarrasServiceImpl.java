@@ -21,6 +21,12 @@ public class CodigoBarrasServiceImpl implements CodigoBarrasService {
     public String reservar(TipoCodigo tipo, Long id, String codigo) {
         var normalizado = normalizar(codigo);
         if (normalizado != null) {
+            // Un BOT-000123 puesto a mano chocaría con el que se genere para la botella 123.
+            if (normalizado.toUpperCase().startsWith(PREFIJO_BOTELLA)
+                    && !(tipo == TipoCodigo.BOTELLA && id != null && normalizado.equals(CodigoBarrasService.codigoBotella(id)))) {
+                throw new IllegalStateException("Los códigos que empiezan por '%s' se reservan para los que se generan para las botellas"
+                        .formatted(PREFIJO_BOTELLA));
+            }
             repository.findByCodigo(normalizado)
                     .filter(existente -> !esDe(existente, tipo, id))
                     .ifPresent(existente -> {

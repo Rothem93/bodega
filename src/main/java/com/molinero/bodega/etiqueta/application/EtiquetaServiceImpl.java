@@ -35,6 +35,8 @@ public class EtiquetaServiceImpl implements EtiquetaService {
     }
     @Override public List<EtiquetaResponse> findBajoUmbral() { return etiquetaRepository.findBajoUmbral().stream().map(EtiquetaResponse::from).toList(); }
     @Override @Transactional public void decrementarCantidad(Long id, int cantidad) {
+        // Un valor negativo sumaría stock en vez de restarlo; las peticiones ya lo validan, esto protege las llamadas internas.
+        if (cantidad <= 0) throw new IllegalArgumentException("La cantidad debe ser positiva: " + cantidad);
         var e = entity(id); int n = e.getCantidad() - cantidad;
         if (n < 0) throw new IllegalStateException("Stock insuficiente de etiqueta '%s' (disponible: %d, solicitado: %d)".formatted(e.getNombre(), e.getCantidad(), cantidad));
         e.setCantidad(n); etiquetaRepository.save(e);

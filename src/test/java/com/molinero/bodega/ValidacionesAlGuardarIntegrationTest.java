@@ -2,6 +2,8 @@ package com.molinero.bodega;
 
 import com.molinero.bodega.barrica.BarricaRequest;
 import com.molinero.bodega.barrica.BarricaService;
+import com.molinero.bodega.botella.BotellaRequest;
+import com.molinero.bodega.botella.BotellaService;
 import com.molinero.bodega.canula.CanulaRequest;
 import com.molinero.bodega.canula.CanulaService;
 import com.molinero.bodega.catalogo.CatalogoService;
@@ -45,6 +47,42 @@ class ValidacionesAlGuardarIntegrationTest {
     @Autowired private LoteService loteService;
     @Autowired private CatalogoService catalogoService;
     @Autowired private TareaService tareaService;
+    @Autowired private BotellaService botellaService;
+
+    @Test
+    void codigoBotPuestoAMano_seRechazaEnCualquierEntidad() {
+        assertThatThrownBy(() -> corchoService.create(new CorchoRequest("Corcho", 1, null, null, "bot-000123")))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("se reservan para los que se generan para las botellas");
+        assertThatThrownBy(() -> botellaService.create(botella("BOT-000123")))
+                .isInstanceOf(IllegalStateException.class);
+    }
+
+    @Test
+    void botellaSinCodigo_recibeElGenerado_yLoConservaAlEditar() {
+        var botella = botellaService.create(botella(null));
+        assertThat(botella.codigoBarras()).isEqualTo("BOT-%06d".formatted(botella.id()));
+
+        var editada = botellaService.update(botella.id(), botella(botella.codigoBarras()));
+        assertThat(editada.codigoBarras()).isEqualTo(botella.codigoBarras());
+    }
+
+    @Test
+    void descuentosYAumentosDeStock_rechazanCantidadesNoPositivas() {
+        var corcho = corchoService.create(new CorchoRequest("Corcho", 10, null, null, null)).id();
+        var botella = botellaService.create(botella(null)).id();
+        var barrica = barricaService.create(barrica(new BigDecimal("100"))).id();
+
+        assertThatThrownBy(() -> corchoService.decrementarCantidad(corcho, -5)).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> botellaService.incrementarCantidad(botella, 0)).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> barricaService.decrementarCantidad(barrica, new BigDecimal("-1")))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThat(corchoService.findById(corcho).cantidad()).isEqualTo(10);
+    }
+
+    private static BotellaRequest botella(String codigo) {
+        return new BotellaRequest(null, null, 12, null, null, null, null, null, null, null, null, codigo);
+    }
 
     @Test
     void barricaConMasLitrosQueSuCapacidad_seRechaza() {

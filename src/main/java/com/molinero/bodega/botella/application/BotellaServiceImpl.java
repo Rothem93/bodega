@@ -56,14 +56,10 @@ public class BotellaServiceImpl implements BotellaService {
         if (botella.getCodigoBarras() == null) {
             // Sin código no se podría escanear. Depende del id, así que se asigna tras guardar; se persiste al
             // confirmar la transacción. Si alguien lo hubiera puesto a mano en otra entidad, registrar da 409.
-            botella.setCodigoBarras(codigoGenerado(botella.getId()));
+            botella.setCodigoBarras(CodigoBarrasService.codigoBotella(botella.getId()));
         }
         codigos.registrar(TipoCodigo.BOTELLA, botella.getId(), botella.getCodigoBarras());
         return BotellaResponse.from(botella);
-    }
-
-    static String codigoGenerado(Long id) {
-        return "BOT-%06d".formatted(id);
     }
 
     @Override
@@ -93,6 +89,8 @@ public class BotellaServiceImpl implements BotellaService {
     @Override
     @Transactional
     public void decrementarCantidad(Long id, int cantidad) {
+        // Un valor negativo sumaría stock en vez de restarlo; las peticiones ya lo validan, esto protege las llamadas internas.
+        if (cantidad <= 0) throw new IllegalArgumentException("La cantidad debe ser positiva: " + cantidad);
         var botella = findEntityById(id);
         int nuevaCantidad = botella.getCantidad() - cantidad;
         if (nuevaCantidad < 0) {
@@ -107,6 +105,8 @@ public class BotellaServiceImpl implements BotellaService {
     @Override
     @Transactional
     public void incrementarCantidad(Long id, int cantidad) {
+        // Un valor negativo sumaría stock en vez de restarlo; las peticiones ya lo validan, esto protege las llamadas internas.
+        if (cantidad <= 0) throw new IllegalArgumentException("La cantidad debe ser positiva: " + cantidad);
         var botella = findEntityById(id);
         botella.setCantidad(botella.getCantidad() + cantidad);
         botellaRepository.save(botella);
