@@ -36,7 +36,11 @@ Orden recomendado: **Fase 0 → 1 → 2 → 3 → 4**. La Fase 1 corrige errores
 - **Cambio**: añadir Flyway, script `V1__esquema_inicial.sql` con todas las tablas actuales, y `V2__catalogo_inicial.sql` con tipos base (uvas, vinos, barricas, corchos…). En local mantener H2 pero también con Flyway (`ddl-auto: validate`) para detectar desvíos pronto.
 - **Aceptación**: `prod` arranca contra un Postgres vacío; `ModularityTests` y tests de integración siguen en verde.
 
-### 0.4 URL del backend configurable en el frontend
+### 0.4 URL del backend configurable en el frontend — HECHO
+
+> Resuelto: `api.service.ts` y `auth.service.ts` (que también fijaba la URL) usan `environment.apiUrl`, la ruta relativa `/api`. `ng serve` la reenvía al backend con `proxy.conf.js` (por defecto `http://localhost:8080`; otro puerto con `BODEGA_API_URL`). El build de producción no contiene `localhost:8080`; los únicos `localhost` que quedan son de la librería `html5-qrcode`, que comprueba si la cámara va en contexto seguro. Comprobado en el navegador: login, listados, desplegables del catálogo y alta de un vino pasan por `localhost:4200/api` sin errores en consola.
+>
+> Pendiente: para producción falta decidir cómo se sirve el frontend en el mismo dominio que la API (proxy inverso o empaquetarlo como recursos estáticos de Spring Boot).
 - **Problema**: `frontend/src/app/shared/api.service.ts:5` fija `http://localhost:8080/api`.
 - **Cambio**: usar `environment.ts` / `environment.prod.ts` o un proxy de `ng serve` (`proxy.conf.json`) con ruta relativa `/api`.
 - **Aceptación**: el build de producción no contiene `localhost`.

@@ -44,4 +44,5 @@ frontend/dist/
 ### Herramientas locales ###
 .mm-harness-cache/
 .claude/settings.local.json
+.claude/launch.json
 .DS_Store

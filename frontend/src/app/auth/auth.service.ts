@@ -1,8 +1,9 @@
 import { Injectable, signal, computed } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { tap } from 'rxjs';
+import { environment } from '../../environments/environment';
 
-const API = 'http://localhost:8080/api/auth';
+const API = `${environment.apiUrl}/auth`;
 const TOKEN_KEY = 'bodega_token';
 
 @Injectable({ providedIn: 'root' })

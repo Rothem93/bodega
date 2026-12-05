@@ -24,7 +24,8 @@ Frontend (Angular 19, desde `frontend/`):
 
 ```bash
 npm install
-npx ng serve      # :4200; el backend solo admite CORS desde http://localhost:4200
+npx ng serve      # :4200; proxy.conf.js reenvía /api al backend en :8080
+BODEGA_API_URL=http://localhost:18080 npx ng serve   # backend en otro puerto
 npx ng build
 ```
 
@@ -62,7 +63,7 @@ Convenciones:
 ## Arquitectura frontend
 
 - Componentes standalone con template inline y signals; rutas con `loadComponent` en `app.routes.ts`, todas bajo `LayoutComponent` protegido por `authGuard`. La ruta por defecto es `/scanner`.
-- `shared/api.service.ts` es el único cliente HTTP: métodos genéricos `getPage/get/post/put/delete` sobre una URL base fija `http://localhost:8080/api`.
+- `shared/api.service.ts` es el único cliente HTTP: métodos genéricos `getPage/get/post/put/delete` sobre `environment.apiUrl` (`src/environments/environment.ts`), que es la ruta relativa `/api`: en desarrollo la resuelve el proxy de `ng serve` y en producción el frontend se sirve en el mismo dominio que la API. `auth.service.ts` usa la misma base. El CORS del backend (solo `http://localhost:4200`) solo hace falta si se llama a la API desde otro origen.
 - `auth/`: el token JWT se guarda en el cliente y `auth.interceptor.ts` lo añade a cada petición.
 - El escáner usa `html5-qrcode` (import dinámico) y redirige según `tipo` con un mapa en `scanner.component.ts`; al añadir una entidad escaneable hay que añadir su valor a `TipoCodigo`, conectar su servicio al registro y tocar ese mapa y el `switch` de `EscaneoController`.
 - Hay pantallas para las entidades de inventario y para embotellar; **ventas, tareas y catálogo solo existen en la API**.
