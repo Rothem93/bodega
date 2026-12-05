@@ -7,6 +7,8 @@ import com.molinero.bodega.botella.BotellaResponse;
 import com.molinero.bodega.botella.BotellaService;
 import com.molinero.bodega.botella.domain.Botella;
 import com.molinero.bodega.botella.infrastructure.persistence.BotellaRepository;
+import com.molinero.bodega.uso.Referenciable;
+import com.molinero.bodega.uso.UsosService;
 import jakarta.persistence.EntityNotFoundException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
@@ -22,6 +24,7 @@ public class BotellaServiceImpl implements BotellaService {
 
     private final BotellaRepository botellaRepository;
     private final CodigoBarrasService codigos;
+    private final UsosService usos;
 
     @Override
     public Page<BotellaResponse> findAll(Pageable pageable) {
@@ -82,6 +85,7 @@ public class BotellaServiceImpl implements BotellaService {
     public void delete(Long id) {
         if (!botellaRepository.existsById(id))
             throw new EntityNotFoundException("Botella no encontrada: " + id);
+        usos.comprobarSinUsos(Referenciable.BOTELLA, id, "#" + id);  // ventas
         botellaRepository.deleteById(id);
         codigos.liberar(TipoCodigo.BOTELLA, id);
     }

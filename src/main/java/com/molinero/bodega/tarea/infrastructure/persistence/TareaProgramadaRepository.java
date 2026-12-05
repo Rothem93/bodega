@@ -19,6 +19,25 @@ public interface TareaProgramadaRepository extends JpaRepository<TareaProgramada
 
     List<TareaProgramada> findByEstado(EstadoTarea estado);
 
+    long countByEstadoAndVinoId(EstadoTarea estado, Long vinoId);
+
+    long countByEstadoAndBarricaId(EstadoTarea estado, Long barricaId);
+
+    long countByEstadoAndCorchoId(EstadoTarea estado, Long corchoId);
+
+    long countByEstadoAndCanulaId(EstadoTarea estado, Long canulaId);
+
+    @Query("SELECT COUNT(t) FROM TareaProgramada t WHERE t.estado = :estado AND (t.etiquetaDelanteraId = :id OR t.etiquetaTraseraId = :id)")
+    long contarConEtiqueta(@Param("estado") EstadoTarea estado, @Param("id") Long etiquetaId);
+
+    /**
+     * Pasa a ERROR las tareas que quedaron EN_PROCESO, con el motivo. Solo es seguro al arrancar y con una única
+     * instancia: con varias, podría marcar una tarea que otra instancia está ejecutando de verdad.
+     */
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("UPDATE TareaProgramada t SET t.estado = 'ERROR', t.errorDetalle = :motivo WHERE t.estado = 'EN_PROCESO'")
+    int marcarInterrumpidas(@Param("motivo") String motivo);
+
     /**
      * Cambia el estado solo si la tarea sigue en {@code actual}. Devuelve las filas modificadas (0 o 1),
      * así dos ejecuciones simultáneas de la misma tarea no pueden pasar ambas de PENDIENTE a EN_PROCESO.

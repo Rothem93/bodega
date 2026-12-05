@@ -1,7 +1,7 @@
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { CommonModule } from '@angular/common';
-import { ApiService, Page } from '../shared/api.service';
+import { ApiService, Page, mensajeError } from '../shared/api.service';
 import { editarDesdeUrl } from '../shared/editar-desde-url';
 import { CatalogoOpcionesService } from '../shared/catalogo-opciones.service';
 
@@ -20,6 +20,7 @@ interface ProductoEnologico {
         <h2>Productos Enológicos</h2>
         <button class="btn btn-primary" (click)="openForm()">+ Nuevo Producto</button>
       </div>
+      @if (errorListado()) { <div class="alert alert-error">{{ errorListado() }}</div> }
       <div class="table-responsive"><table>
         <thead><tr><th>Nombre</th><th>Tipo</th><th>Cantidad</th><th>Caducidad</th><th>Umbral</th><th>Cód. Barras</th><th>Acciones</th></tr></thead>
         <tbody>
@@ -75,6 +76,7 @@ interface ProductoEnologico {
                 @for (t of tipos(); track t.id) { <option [ngValue]="t.id">{{ t.nombre }}</option> }
               </select>
             </div>
+            @if (errorForm()) { <div class="alert alert-error">{{ errorForm() }}</div> }
             <div style="display:flex; gap:8px; margin-top:16px">
               <button type="submit" class="btn btn-primary">Guardar</button>
               <button type="button" class="btn btn-secondary" (click)="closeForm()">Cancelar</button>
@@ -92,6 +94,10 @@ export class ProductoEnologicoListComponent implements OnInit {
   page = signal<Page<ProductoEnologico> | null>(null);
   currentPage = signal(0);
   showForm = signal(false);
+  /** Error del backend al guardar (validación, código repetido...), mostrado en el formulario. */
+  errorForm = signal<string | null>(null);
+  /** Error al eliminar desde el listado, como un 409 por estar en uso. */
+  errorListado = signal<string | null>(null);
   editing = signal(false);
   editId = 0;
   form = { nombre: '', cantidad: 0, fechaCaducidad: null as string | null, umbralWarning: null as number | null, tipoProductoEnologicoId: null as number | null, codigoBarras: null as string | null };
@@ -108,6 +114,7 @@ export class ProductoEnologicoListComponent implements OnInit {
   openForm(p?: ProductoEnologico) {
     if (p) { this.editing.set(true); this.editId = p.id; this.form = { nombre: p.nombre, cantidad: p.cantidad, fechaCaducidad: p.fechaCaducidad, umbralWarning: p.umbralWarning, tipoProductoEnologicoId: p.tipoProductoEnologicoId, codigoBarras: p.codigoBarras }; }
     else { this.editing.set(false); this.form = { nombre: '', cantidad: 0, fechaCaducidad: null, umbralWarning: null, tipoProductoEnologicoId: null, codigoBarras: null }; }
+    this.errorForm.set(null);
     this.showForm.set(true);
   }
 
@@ -115,10 +122,16 @@ export class ProductoEnologicoListComponent implements OnInit {
 
   guardar() {
     const obs = this.editing() ? this.api.put<ProductoEnologico>(`productos-enologicos/${this.editId}`, this.form) : this.api.post<ProductoEnologico>('productos-enologicos', this.form);
-    obs.subscribe(() => { this.closeForm(); this.load(this.currentPage()); });
+    obs.subscribe({ next: () => { this.closeForm(); this.load(this.currentPage()); }, error: err => this.errorForm.set(mensajeError(err, 'No se pudo guardar')) });
   }
 
-  eliminar(id: number) { if (confirm('Eliminar?')) this.api.delete(`productos-enologicos/${id}`).subscribe(() => this.load(this.currentPage())); }
+  eliminar(id: number) {
+    if (!confirm('Eliminar?')) return;
+    this.api.delete(`productos-enologicos/${id}`).subscribe({
+      next: () => { this.errorListado.set(null); this.load(this.currentPage()); },
+      error: err => this.errorListado.set(mensajeError(err, 'No se pudo eliminar')),
+    });
+  }
 
   esCaducado(fecha: string | null): boolean {
     if (!fecha) return false;

@@ -2,6 +2,8 @@ package com.molinero.bodega.corcho.application;
 
 import com.molinero.bodega.codigobarras.CodigoBarrasService;
 import com.molinero.bodega.codigobarras.TipoCodigo;
+import com.molinero.bodega.uso.Referenciable;
+import com.molinero.bodega.uso.UsosService;
 import com.molinero.bodega.corcho.*;
 import com.molinero.bodega.corcho.domain.Corcho;
 import com.molinero.bodega.corcho.infrastructure.persistence.CorchoRepository;
@@ -17,6 +19,7 @@ import java.util.List;
 public class CorchoServiceImpl implements CorchoService {
     private final CorchoRepository corchoRepository;
     private final CodigoBarrasService codigos;
+    private final UsosService usos;
 
     @Override public Page<CorchoResponse> findAll(Pageable pageable) {
         return corchoRepository.findAll(pageable).map(CorchoResponse::from);
@@ -33,8 +36,9 @@ public class CorchoServiceImpl implements CorchoService {
         var c = entity(id); map(c, r); return CorchoResponse.from(registrar(corchoRepository.save(c)));
     }
     @Override @Transactional public void delete(Long id) {
-        if (!corchoRepository.existsById(id)) throw new EntityNotFoundException("Corcho no encontrado: " + id);
-        corchoRepository.deleteById(id); codigos.liberar(TipoCodigo.CORCHO, id);
+        var corcho = entity(id);
+        usos.comprobarSinUsos(Referenciable.CORCHO, id, corcho.getNombre());  // tareas pendientes
+        corchoRepository.delete(corcho); codigos.liberar(TipoCodigo.CORCHO, id);
     }
     @Override public List<CorchoResponse> findBajoUmbral() {
         return corchoRepository.findBajoUmbral().stream().map(CorchoResponse::from).toList();

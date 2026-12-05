@@ -8,6 +8,8 @@ import com.molinero.bodega.barrica.BarricaService;
 import com.molinero.bodega.barrica.domain.Barrica;
 import com.molinero.bodega.barrica.infrastructure.persistence.BarricaRepository;
 import com.molinero.bodega.vino.VinoService;
+import com.molinero.bodega.uso.Referenciable;
+import com.molinero.bodega.uso.UsosService;
 import jakarta.persistence.EntityNotFoundException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
@@ -25,6 +27,7 @@ public class BarricaServiceImpl implements BarricaService {
 
     private final BarricaRepository barricaRepository;
     private final CodigoBarrasService codigos;
+    private final UsosService usos;
     private final VinoService vinoService;
 
     @Override
@@ -62,9 +65,9 @@ public class BarricaServiceImpl implements BarricaService {
     @Override
     @Transactional
     public void delete(Long id) {
-        if (!barricaRepository.existsById(id))
-            throw new EntityNotFoundException("Barrica no encontrada: " + id);
-        barricaRepository.deleteById(id); codigos.liberar(TipoCodigo.BARRICA, id);
+        var barrica = findEntityById(id);
+        usos.comprobarSinUsos(Referenciable.BARRICA, id, barrica.getNombre());  // tareas pendientes
+        barricaRepository.delete(barrica); codigos.liberar(TipoCodigo.BARRICA, id);
     }
 
     @Override

@@ -1,7 +1,7 @@
 import { Component, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { CommonModule } from '@angular/common';
-import { ApiService, Page } from '../shared/api.service';
+import { ApiService, Page, mensajeError } from '../shared/api.service';
 import { editarDesdeUrl } from '../shared/editar-desde-url';
 
 interface Lote {
@@ -19,6 +19,7 @@ interface Lote {
         <h2>Lotes</h2>
         <button class="btn btn-primary" (click)="openForm()">+ Nuevo Lote</button>
       </div>
+      @if (errorListado()) { <div class="alert alert-error">{{ errorListado() }}</div> }
       <div class="table-responsive"><table>
         <thead><tr><th>Código</th><th>Año Cosecha</th><th>Viñedo</th><th>Variedad</th><th>Cód. Barras</th><th>Acciones</th></tr></thead>
         <tbody>
@@ -66,6 +67,7 @@ interface Lote {
               <div class="form-group"><label>Variedad</label><input [(ngModel)]="form.variedad" name="variedad"></div>
             </div>
             <div class="form-group"><label>Observaciones</label><textarea [(ngModel)]="form.observaciones" name="observaciones" rows="2"></textarea></div>
+            @if (errorForm()) { <div class="alert alert-error">{{ errorForm() }}</div> }
             <div style="display:flex; gap:8px; margin-top:16px">
               <button type="submit" class="btn btn-primary">Guardar</button>
               <button type="button" class="btn btn-secondary" (click)="closeForm()">Cancelar</button>
@@ -81,6 +83,10 @@ export class LoteListComponent implements OnInit {
   page = signal<Page<Lote> | null>(null);
   currentPage = signal(0);
   showForm = signal(false);
+  /** Error del backend al guardar (validación, código repetido...), mostrado en el formulario. */
+  errorForm = signal<string | null>(null);
+  /** Error al eliminar desde el listado, como un 409 por estar en uso. */
+  errorListado = signal<string | null>(null);
   editing = signal(false);
   editId = 0;
   form = { codigo: '', anoCosecha: new Date().getFullYear(), vinedo: null as string | null, variedad: null as string | null, observaciones: null as string | null, codigoBarras: null as string | null };
@@ -97,6 +103,7 @@ export class LoteListComponent implements OnInit {
   openForm(l?: Lote) {
     if (l) { this.editing.set(true); this.editId = l.id; this.form = { codigo: l.codigo, anoCosecha: l.anoCosecha, vinedo: l.vinedo, variedad: l.variedad, observaciones: l.observaciones, codigoBarras: l.codigoBarras }; }
     else { this.editing.set(false); this.form = { codigo: '', anoCosecha: new Date().getFullYear(), vinedo: null, variedad: null, observaciones: null, codigoBarras: null }; }
+    this.errorForm.set(null);
     this.showForm.set(true);
   }
 
@@ -104,8 +111,14 @@ export class LoteListComponent implements OnInit {
 
   guardar() {
     const obs = this.editing() ? this.api.put<Lote>(`lotes/${this.editId}`, this.form) : this.api.post<Lote>('lotes', this.form);
-    obs.subscribe(() => { this.closeForm(); this.load(this.currentPage()); });
+    obs.subscribe({ next: () => { this.closeForm(); this.load(this.currentPage()); }, error: err => this.errorForm.set(mensajeError(err, 'No se pudo guardar')) });
   }
 
-  eliminar(id: number) { if (confirm('Eliminar?')) this.api.delete(`lotes/${id}`).subscribe(() => this.load(this.currentPage())); }
+  eliminar(id: number) {
+    if (!confirm('Eliminar?')) return;
+    this.api.delete(`lotes/${id}`).subscribe({
+      next: () => { this.errorListado.set(null); this.load(this.currentPage()); },
+      error: err => this.errorListado.set(mensajeError(err, 'No se pudo eliminar')),
+    });
+  }
 }

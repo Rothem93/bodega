@@ -1,7 +1,7 @@
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { CommonModule } from '@angular/common';
-import { ApiService, Page } from '../shared/api.service';
+import { ApiService, Page, mensajeError } from '../shared/api.service';
 import { editarDesdeUrl } from '../shared/editar-desde-url';
 import { CatalogoOpcionesService } from '../shared/catalogo-opciones.service';
 
@@ -30,6 +30,7 @@ const FORM_VACIO: BarricaForm = {
         <button class="btn btn-primary" (click)="openForm()">+ Nueva Barrica</button>
       </div>
 
+      @if (errorListado()) { <div class="alert alert-error">{{ errorListado() }}</div> }
       <div class="table-responsive"><table>
         <thead>
           <tr>
@@ -119,6 +120,7 @@ const FORM_VACIO: BarricaForm = {
                 <input type="number" [(ngModel)]="form.umbralWarning" name="umbralWarning">
               </div>
             </div>
+            @if (errorForm()) { <div class="alert alert-error">{{ errorForm() }}</div> }
             <div style="display:flex; gap:8px; margin-top:16px">
               <button type="submit" class="btn btn-primary">Guardar</button>
               <button type="button" class="btn btn-secondary" (click)="closeForm()">Cancelar</button>
@@ -136,6 +138,10 @@ export class BarricaListComponent implements OnInit {
   page = signal<Page<Barrica> | null>(null);
   currentPage = signal(0);
   showForm = signal(false);
+  /** Error del backend al guardar (validación, código repetido...), mostrado en el formulario. */
+  errorForm = signal<string | null>(null);
+  /** Error al eliminar desde el listado, como un 409 por estar en uso. */
+  errorListado = signal<string | null>(null);
   editing = signal(false);
   editId = 0;
   form: BarricaForm = { ...FORM_VACIO };
@@ -166,6 +172,7 @@ export class BarricaListComponent implements OnInit {
     // Al editar se conservan las fechas de llenado y vaciado; antes se enviaban a null y se perdían.
     if (b) { const { id, ...datos } = b; this.editing.set(true); this.editId = id; this.form = { ...datos }; }
     else { this.editing.set(false); this.form = { ...FORM_VACIO }; }
+    this.errorForm.set(null);
     this.showForm.set(true);
   }
 
@@ -175,15 +182,18 @@ export class BarricaListComponent implements OnInit {
     const obs = this.editing()
       ? this.api.put<Barrica>(`barricas/${this.editId}`, this.form)
       : this.api.post<Barrica>('barricas', this.form);
-    obs.subscribe(() => {
-      this.closeForm();
-      this.load(this.currentPage());
+    obs.subscribe({
+      next: () => { this.closeForm(); this.load(this.currentPage()); },
+      error: err => this.errorForm.set(mensajeError(err, 'No se pudo guardar')),
     });
   }
 
   eliminar(id: number) {
     if (confirm('Eliminar esta barrica?')) {
-      this.api.delete(`barricas/${id}`).subscribe(() => this.load(this.currentPage()));
+      this.api.delete(`barricas/${id}`).subscribe({
+      next: () => { this.errorListado.set(null); this.load(this.currentPage()); },
+      error: err => this.errorListado.set(mensajeError(err, 'No se pudo eliminar')),
+    });
     }
   }
 }

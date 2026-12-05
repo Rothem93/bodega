@@ -2,6 +2,8 @@ package com.molinero.bodega.etiqueta.application;
 
 import com.molinero.bodega.codigobarras.CodigoBarrasService;
 import com.molinero.bodega.codigobarras.TipoCodigo;
+import com.molinero.bodega.uso.Referenciable;
+import com.molinero.bodega.uso.UsosService;
 import com.molinero.bodega.etiqueta.*;
 import com.molinero.bodega.etiqueta.domain.Etiqueta;
 import com.molinero.bodega.etiqueta.infrastructure.persistence.EtiquetaRepository;
@@ -17,6 +19,7 @@ import java.util.List;
 public class EtiquetaServiceImpl implements EtiquetaService {
     private final EtiquetaRepository etiquetaRepository;
     private final CodigoBarrasService codigos;
+    private final UsosService usos;
 
     @Override public Page<EtiquetaResponse> findAll(Pageable p) { return etiquetaRepository.findAll(p).map(EtiquetaResponse::from); }
     @Override public EtiquetaResponse findById(Long id) { return EtiquetaResponse.from(entity(id)); }
@@ -25,7 +28,11 @@ public class EtiquetaServiceImpl implements EtiquetaService {
     }
     @Override @Transactional public EtiquetaResponse create(EtiquetaRequest r) { var e = new Etiqueta(); map(e, r); return EtiquetaResponse.from(registrar(etiquetaRepository.save(e))); }
     @Override @Transactional public EtiquetaResponse update(Long id, EtiquetaRequest r) { var e = entity(id); map(e, r); return EtiquetaResponse.from(registrar(etiquetaRepository.save(e))); }
-    @Override @Transactional public void delete(Long id) { if (!etiquetaRepository.existsById(id)) throw new EntityNotFoundException("Etiqueta no encontrada: " + id); etiquetaRepository.deleteById(id); codigos.liberar(TipoCodigo.ETIQUETA, id); }
+    @Override @Transactional public void delete(Long id) {
+        var etiqueta = entity(id);
+        usos.comprobarSinUsos(Referenciable.ETIQUETA, id, etiqueta.getNombre());  // botellas y tareas pendientes
+        etiquetaRepository.delete(etiqueta); codigos.liberar(TipoCodigo.ETIQUETA, id);
+    }
     @Override public List<EtiquetaResponse> findBajoUmbral() { return etiquetaRepository.findBajoUmbral().stream().map(EtiquetaResponse::from).toList(); }
     @Override @Transactional public void decrementarCantidad(Long id, int cantidad) {
         var e = entity(id); int n = e.getCantidad() - cantidad;

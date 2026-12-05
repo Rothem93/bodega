@@ -2,6 +2,8 @@ package com.molinero.bodega.vino.application;
 
 import com.molinero.bodega.codigobarras.CodigoBarrasService;
 import com.molinero.bodega.codigobarras.TipoCodigo;
+import com.molinero.bodega.uso.Referenciable;
+import com.molinero.bodega.uso.UsosService;
 import com.molinero.bodega.vino.*;
 import com.molinero.bodega.vino.domain.Vino;
 import com.molinero.bodega.vino.infrastructure.persistence.VinoRepository;
@@ -18,6 +20,7 @@ import java.util.List;
 public class VinoServiceImpl implements VinoService {
     private final VinoRepository vinoRepository;
     private final CodigoBarrasService codigos;
+    private final UsosService usos;
 
     @Override public Page<VinoResponse> findAll(Pageable p) { return vinoRepository.findAll(p).map(VinoResponse::from); }
     @Override public VinoResponse findById(Long id) { return VinoResponse.from(entity(id)); }
@@ -37,7 +40,11 @@ public class VinoServiceImpl implements VinoService {
         v.setNombre(r.nombre()); v.setDescripcion(r.descripcion()); v.setCoste(r.coste());
         v.setTipoUvaId(r.tipoUvaId()); v.setTipoVinoId(r.tipoVinoId()); v.setLoteId(r.loteId()); v.setCodigoBarras(codigos.reservar(TipoCodigo.VINO, v.getId(), r.codigoBarras()));
     }
-    @Override @Transactional public void delete(Long id) { if (!vinoRepository.existsById(id)) throw new EntityNotFoundException("Vino no encontrado: " + id); vinoRepository.deleteById(id); codigos.liberar(TipoCodigo.VINO, id); }
+    @Override @Transactional public void delete(Long id) {
+        var vino = entity(id);
+        usos.comprobarSinUsos(Referenciable.VINO, id, vino.getNombre());  // barricas, botellas y tareas pendientes
+        vinoRepository.delete(vino); codigos.liberar(TipoCodigo.VINO, id);
+    }
     private Vino entity(Long id) { return vinoRepository.findById(id).orElseThrow(() -> new EntityNotFoundException("Vino no encontrado: " + id)); }
 
     /** Apunta el código de barras de la entidad ya guardada (y con id) en el registro común. */

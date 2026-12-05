@@ -1,7 +1,7 @@
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { CommonModule } from '@angular/common';
-import { ApiService, Page } from '../shared/api.service';
+import { ApiService, Page, mensajeError } from '../shared/api.service';
 import { editarDesdeUrl } from '../shared/editar-desde-url';
 import { CatalogoOpcionesService, Opcion } from '../shared/catalogo-opciones.service';
 
@@ -29,6 +29,7 @@ const FORM_VACIO: VinoForm = {
         <h2>Vinos</h2>
         <button class="btn btn-primary" (click)="openForm()">+ Nuevo Vino</button>
       </div>
+      @if (errorListado()) { <div class="alert alert-error">{{ errorListado() }}</div> }
       <div class="table-responsive"><table>
         <thead><tr><th>Nombre</th><th>Descripción</th><th>Uva</th><th>Tipo</th><th>Lote</th><th>Coste</th><th>Cód. Barras</th><th>Acciones</th></tr></thead>
         <tbody>
@@ -94,6 +95,7 @@ const FORM_VACIO: VinoForm = {
                 @for (l of lotes(); track l.id) { <option [ngValue]="l.id">{{ l.codigo }} ({{ l.anoCosecha }})</option> }
               </select>
             </div>
+            @if (errorForm()) { <div class="alert alert-error">{{ errorForm() }}</div> }
             <div style="display:flex; gap:8px; margin-top:16px">
               <button type="submit" class="btn btn-primary">Guardar</button>
               <button type="button" class="btn btn-secondary" (click)="closeForm()">Cancelar</button>
@@ -109,6 +111,10 @@ export class VinoListComponent implements OnInit {
   page = signal<Page<Vino> | null>(null);
   currentPage = signal(0);
   showForm = signal(false);
+  /** Error del backend al guardar (validación, código repetido...), mostrado en el formulario. */
+  errorForm = signal<string | null>(null);
+  /** Error al eliminar desde el listado, como un 409 por estar en uso. */
+  errorListado = signal<string | null>(null);
   editing = signal(false);
   editId = 0;
   form: VinoForm = { ...FORM_VACIO };
@@ -142,6 +148,7 @@ export class VinoListComponent implements OnInit {
   openForm(v?: Vino) {
     if (v) { const { id, ...datos } = v; this.editing.set(true); this.editId = id; this.form = { ...datos }; }
     else { this.editing.set(false); this.form = { ...FORM_VACIO }; }
+    this.errorForm.set(null);
     this.showForm.set(true);
   }
 
@@ -149,8 +156,14 @@ export class VinoListComponent implements OnInit {
 
   guardar() {
     const obs = this.editing() ? this.api.put<Vino>(`vinos/${this.editId}`, this.form) : this.api.post<Vino>('vinos', this.form);
-    obs.subscribe(() => { this.closeForm(); this.load(this.currentPage()); });
+    obs.subscribe({ next: () => { this.closeForm(); this.load(this.currentPage()); }, error: err => this.errorForm.set(mensajeError(err, 'No se pudo guardar')) });
   }
 
-  eliminar(id: number) { if (confirm('Eliminar?')) this.api.delete(`vinos/${id}`).subscribe(() => this.load(this.currentPage())); }
+  eliminar(id: number) {
+    if (!confirm('Eliminar?')) return;
+    this.api.delete(`vinos/${id}`).subscribe({
+      next: () => { this.errorListado.set(null); this.load(this.currentPage()); },
+      error: err => this.errorListado.set(mensajeError(err, 'No se pudo eliminar')),
+    });
+  }
 }

@@ -2,7 +2,7 @@ import { Component, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { CommonModule } from '@angular/common';
 import { RouterLink } from '@angular/router';
-import { ApiService, Page } from '../shared/api.service';
+import { ApiService, Page, mensajeError } from '../shared/api.service';
 import { editarDesdeUrl } from '../shared/editar-desde-url';
 
 interface Botella {
@@ -23,6 +23,7 @@ interface Botella {
         <h2>Botellas</h2>
         <button class="btn btn-primary" (click)="openForm()">+ Nueva Botella</button>
       </div>
+      @if (errorListado()) { <div class="alert alert-error">{{ errorListado() }}</div> }
       <div class="table-responsive"><table>
         <thead><tr><th>ID</th><th>Cantidad</th><th>F. Embotellado</th><th>F. Para Venta</th><th>Vino ID</th><th>Cód. Barras</th><th>Acciones</th></tr></thead>
         <tbody>
@@ -75,6 +76,7 @@ interface Botella {
               <div class="form-group"><label>Etiqueta Delantera ID</label><input type="number" [(ngModel)]="form.etiquetaDelanteraId" name="etiquetaDelanteraId"></div>
               <div class="form-group"><label>Etiqueta Trasera ID</label><input type="number" [(ngModel)]="form.etiquetaTraseraId" name="etiquetaTraseraId"></div>
             </div>
+            @if (errorForm()) { <div class="alert alert-error">{{ errorForm() }}</div> }
             <div style="display:flex; gap:8px; margin-top:16px">
               <button type="submit" class="btn btn-primary">Guardar</button>
               <button type="button" class="btn btn-secondary" (click)="closeForm()">Cancelar</button>
@@ -90,6 +92,10 @@ export class BotellaListComponent implements OnInit {
   page = signal<Page<Botella> | null>(null);
   currentPage = signal(0);
   showForm = signal(false);
+  /** Error del backend al guardar (validación, código repetido...), mostrado en el formulario. */
+  errorForm = signal<string | null>(null);
+  /** Error al eliminar desde el listado, como un 409 por estar en uso. */
+  errorListado = signal<string | null>(null);
   editing = signal(false);
   editId = 0;
   form: any = this.emptyForm();
@@ -120,6 +126,7 @@ export class BotellaListComponent implements OnInit {
     } else {
       this.editing.set(false); this.form = this.emptyForm();
     }
+    this.errorForm.set(null);
     this.showForm.set(true);
   }
 
@@ -127,8 +134,14 @@ export class BotellaListComponent implements OnInit {
 
   guardar() {
     const obs = this.editing() ? this.api.put<Botella>(`botellas/${this.editId}`, this.form) : this.api.post<Botella>('botellas', this.form);
-    obs.subscribe(() => { this.closeForm(); this.load(this.currentPage()); });
+    obs.subscribe({ next: () => { this.closeForm(); this.load(this.currentPage()); }, error: err => this.errorForm.set(mensajeError(err, 'No se pudo guardar')) });
   }
 
-  eliminar(id: number) { if (confirm('Eliminar?')) this.api.delete(`botellas/${id}`).subscribe(() => this.load(this.currentPage())); }
+  eliminar(id: number) {
+    if (!confirm('Eliminar?')) return;
+    this.api.delete(`botellas/${id}`).subscribe({
+      next: () => { this.errorListado.set(null); this.load(this.currentPage()); },
+      error: err => this.errorListado.set(mensajeError(err, 'No se pudo eliminar')),
+    });
+  }
 }

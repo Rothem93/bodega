@@ -2,6 +2,8 @@ package com.molinero.bodega.canula.application;
 
 import com.molinero.bodega.codigobarras.CodigoBarrasService;
 import com.molinero.bodega.codigobarras.TipoCodigo;
+import com.molinero.bodega.uso.Referenciable;
+import com.molinero.bodega.uso.UsosService;
 import com.molinero.bodega.canula.*;
 import com.molinero.bodega.canula.domain.Canula;
 import com.molinero.bodega.canula.infrastructure.persistence.CanulaRepository;
@@ -17,6 +19,7 @@ import java.util.List;
 public class CanulaServiceImpl implements CanulaService {
     private final CanulaRepository canulaRepository;
     private final CodigoBarrasService codigos;
+    private final UsosService usos;
 
     @Override public Page<CanulaResponse> findAll(Pageable p) { return canulaRepository.findAll(p).map(CanulaResponse::from); }
     @Override public CanulaResponse findById(Long id) { return CanulaResponse.from(entity(id)); }
@@ -25,7 +28,11 @@ public class CanulaServiceImpl implements CanulaService {
     }
     @Override @Transactional public CanulaResponse create(CanulaRequest r) { var c = new Canula(); map(c, r); return CanulaResponse.from(registrar(canulaRepository.save(c))); }
     @Override @Transactional public CanulaResponse update(Long id, CanulaRequest r) { var c = entity(id); map(c, r); return CanulaResponse.from(registrar(canulaRepository.save(c))); }
-    @Override @Transactional public void delete(Long id) { if (!canulaRepository.existsById(id)) throw new EntityNotFoundException("Cánula no encontrada: " + id); canulaRepository.deleteById(id); codigos.liberar(TipoCodigo.CANULA, id); }
+    @Override @Transactional public void delete(Long id) {
+        var canula = entity(id);
+        usos.comprobarSinUsos(Referenciable.CANULA, id, canula.getNombre());  // tareas pendientes
+        canulaRepository.delete(canula); codigos.liberar(TipoCodigo.CANULA, id);
+    }
     @Override public List<CanulaResponse> findBajoUmbral() { return canulaRepository.findBajoUmbral().stream().map(CanulaResponse::from).toList(); }
     @Override @Transactional public void decrementarCantidad(Long id, int cantidad) {
         var c = entity(id); int n = c.getCantidad() - cantidad;

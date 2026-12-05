@@ -11,6 +11,10 @@ public interface BotellaRepository extends JpaRepository<Botella, Long> {
 
     long countByTipoUvaId(Long tipoId);
 
+    long countByVinoId(Long vinoId);
+
+    long countByEtiquetaDelanteraIdOrEtiquetaTraseraId(Long delanteraId, Long traseraId);
+
     long countByTipoBarricaId(Long tipoId);
 
     long countByTipoCorchoId(Long tipoId);
