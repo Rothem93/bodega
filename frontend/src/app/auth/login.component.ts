@@ -1,7 +1,9 @@
 import { Component } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
+import { HttpErrorResponse } from '@angular/common/http';
 import { AuthService } from './auth.service';
+import { mensajeError } from '../shared/api.service';
 
 @Component({
   selector: 'app-login',
@@ -65,8 +67,11 @@ export class LoginComponent {
     this.error = '';
     this.auth.login(this.username, this.password).subscribe({
       next: () => this.router.navigate(['/']),
-      error: () => {
-        this.error = 'Credenciales inválidas';
+      // Antes todo error era "Credenciales inválidas", también un servidor caído o el permiso de red local denegado.
+      error: (err: HttpErrorResponse) => {
+        this.error = err.status === 401 ? 'Credenciales inválidas'
+          : err.status === 0 ? 'No se puede conectar con el servidor. Comprueba la conexión y, en Android, el permiso de red local (Ajustes de la app > Permisos > Dispositivos cercanos).'
+          : mensajeError(err, 'No se pudo iniciar sesión');
         this.loading = false;
       }
     });
