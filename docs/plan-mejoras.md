@@ -29,10 +29,10 @@ Sin esto la app solo funciona en el emulador. A1–A6 hechos: ver `docs/desplieg
 
 | # | Mejora | Por qué | Tamaño |
 |---|--------|---------|--------|
-| C1 | Usuarios en base de datos con contraseña BCrypt y roles (administrador, operario) | Hoy hay un único usuario en memoria; con varios trabajadores hace falta separar permisos | M |
-| C2 | Gestión de usuarios y cambio de contraseña en el frontend | Complemento de C1 | M |
-| C3 | Sesión caducada: el interceptor detecta el 401, borra el token y vuelve al login con aviso; valorar token de refresco | El JWT dura 24 h sin renovación | S |
-| C4 | Límite de intentos de login | Protección contra fuerza bruta si el backend se expone a internet | S |
+| C1 | HECHO. Usuarios en base de datos con contraseña BCrypt y roles (administrador, operario) | Hoy hay un único usuario en memoria; con varios trabajadores hace falta separar permisos | M |
+| C2 | HECHO. Gestión de usuarios y cambio de contraseña en el frontend | Complemento de C1 | M |
+| C3 | HECHO. Sesión caducada: el interceptor detecta el 401, borra el token y vuelve al login con aviso; valorar token de refresco | El JWT dura 24 h sin renovación | S |
+| C4 | HECHO. Límite de intentos de login | Protección contra fuerza bruta si el backend se expone a internet | S |
 
 ## Fase D — Experiencia en el móvil (prioridad media)
 

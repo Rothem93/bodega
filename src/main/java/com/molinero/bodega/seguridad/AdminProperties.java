@@ -6,14 +6,15 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
 import org.springframework.validation.annotation.Validated;
 
 /**
- * Usuario administrador en memoria. La contraseña llega por la variable de entorno {@code BODEGA_ADMIN_PASSWORD};
- * sin ella, o si está vacía, la aplicación no arranca.
+ * Administrador inicial: solo se usa para crearlo cuando la tabla de usuarios está vacía (primer arranque). La
+ * contraseña llega por {@code BODEGA_ADMIN_PASSWORD}; si falta en ese primer arranque, la aplicación no arranca.
+ * Después se cambia desde la aplicación y estas variables ya no se leen.
  */
 @Validated
 @ConfigurationProperties("bodega.admin")
 public record AdminProperties(
         @NotBlank @DefaultValue("admin") String username,
-        @NotBlank String password
+        String password
 ) {
 
     @Override

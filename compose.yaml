@@ -37,7 +37,8 @@ services:
       DB_PASSWORD: ${DB_PASSWORD:?Falta DB_PASSWORD en .env}
       BODEGA_JWT_SECRET: ${BODEGA_JWT_SECRET:?Falta BODEGA_JWT_SECRET en .env}
       BODEGA_ADMIN_USERNAME: ${BODEGA_ADMIN_USERNAME:-admin}
-      BODEGA_ADMIN_PASSWORD: ${BODEGA_ADMIN_PASSWORD:?Falta BODEGA_ADMIN_PASSWORD en .env}
+      # Solo hace falta en el primer arranque, para crear el administrador inicial (la aplicación avisa si falta).
+      BODEGA_ADMIN_PASSWORD: ${BODEGA_ADMIN_PASSWORD:-}
       # Detrás de Caddy: respeta X-Forwarded-Proto/Host para que las URLs generadas sean https.
       SERVER_FORWARD_HEADERS_STRATEGY: native
     # Sin puerto publicado: solo se llega a través de Caddy. Para depurar en local: ports "127.0.0.1:8080:8080".

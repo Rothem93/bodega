@@ -10,3 +10,11 @@ export const authGuard: CanActivateFn = () => {
   router.navigate(['/login']);
   return false;
 };
+
+/** Pantallas solo de administración (usuarios): un operario vuelve al inicio. El backend da 403 igualmente. */
+export const adminGuard: CanActivateFn = () => {
+  const auth = inject(AuthService);
+  if (auth.esAdmin()) return true;
+  inject(Router).navigate(['/panel']);
+  return false;
+};

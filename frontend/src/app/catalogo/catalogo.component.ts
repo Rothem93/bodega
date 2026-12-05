@@ -1,6 +1,7 @@
 import { Component, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { CommonModule } from '@angular/common';
+import { SiAdminDirective } from '../auth/si-admin.directive';
 import { ActivatedRoute, Router } from '@angular/router';
 import { ApiService, Page, mensajeError } from '../shared/api.service';
 import { CatalogoOpcionesService, Opcion } from '../shared/catalogo-opciones.service';
@@ -11,7 +12,7 @@ interface Catalogo { ruta: string; nombre: string; }
 @Component({
   selector: 'app-catalogo',
   standalone: true,
-  imports: [FormsModule, CommonModule],
+  imports: [FormsModule, CommonModule, SiAdminDirective],
   template: `
     <div class="card">
       <h2 style="margin-bottom:16px">Catálogo</h2>
@@ -23,7 +24,7 @@ interface Catalogo { ruta: string; nombre: string; }
       </div>
 
       @if (ruta()) {
-        <form (ngSubmit)="crear()" style="display:flex; gap:8px; margin-bottom:12px">
+        <form *siAdmin (ngSubmit)="crear()" style="display:flex; gap:8px; margin-bottom:12px">
           <input [(ngModel)]="nuevo" name="nuevo" placeholder="Nuevo tipo…" maxlength="255">
           <button type="submit" class="btn btn-primary" [disabled]="!nuevo.trim()" style="white-space:nowrap">Añadir</button>
         </form>
@@ -48,8 +49,8 @@ interface Catalogo { ruta: string; nombre: string; }
                     <button class="btn btn-primary btn-sm" (click)="renombrar(t)" [disabled]="!nombreEditado.trim()">Guardar</button>
                     <button class="btn btn-secondary btn-sm" (click)="editandoId.set(null)" style="margin-left:4px">Cancelar</button>
                   } @else {
-                    <button class="btn btn-secondary btn-sm" (click)="editar(t)">Renombrar</button>
-                    <button class="btn btn-danger btn-sm" (click)="eliminar(t)" style="margin-left:4px">Eliminar</button>
+                    <button *siAdmin class="btn btn-secondary btn-sm" (click)="editar(t)">Renombrar</button>
+                    <button *siAdmin class="btn btn-danger btn-sm" (click)="eliminar(t)" style="margin-left:4px">Eliminar</button>
                   }
                 </td>
               </tr>

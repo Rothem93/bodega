@@ -1,6 +1,7 @@
 import { Component, OnInit, computed, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { CommonModule } from '@angular/common';
+import { SiAdminDirective } from '../auth/si-admin.directive';
 import { RouterLink } from '@angular/router';
 import { ApiService, Page, mensajeError } from '../shared/api.service';
 import { editarDesdeUrl } from '../shared/editar-desde-url';
@@ -19,12 +20,12 @@ interface Botella {
 @Component({
   selector: 'app-botella-list',
   standalone: true,
-  imports: [FormsModule, CommonModule, RouterLink],
+  imports: [FormsModule, CommonModule, RouterLink, SiAdminDirective],
   template: `
     <div class="card">
       <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px">
         <h2>Botellas</h2>
-        <button class="btn btn-primary" (click)="openForm()">+ Nueva Botella</button>
+        <button *siAdmin class="btn btn-primary" (click)="openForm()">+ Nueva Botella</button>
       </div>
       @if (errorListado()) { <div class="alert alert-error">{{ errorListado() }}</div> }
       <div class="table-responsive"><table>
@@ -44,8 +45,8 @@ interface Botella {
                 <a class="btn btn-secondary btn-sm" [routerLink]="['/ventas']" [queryParams]="{ botellaId: b.id }"
                    style="margin-right:4px; text-decoration:none">Ventas</a>
                 <a class="btn btn-secondary btn-sm" [routerLink]="['/movimientos']" [queryParams]="{ tipo: 'BOTELLA', entidadId: b.id }" style="margin-right:4px; text-decoration:none">Historial</a>
-                <button class="btn btn-secondary btn-sm" (click)="openForm(b)">Editar</button>
-                <button class="btn btn-danger btn-sm" (click)="eliminar(b.id)" style="margin-left:4px">Eliminar</button>
+                <button *siAdmin class="btn btn-secondary btn-sm" (click)="openForm(b)">Editar</button>
+                <button *siAdmin class="btn btn-danger btn-sm" (click)="eliminar(b.id)" style="margin-left:4px">Eliminar</button>
               </td>
             </tr>
           }

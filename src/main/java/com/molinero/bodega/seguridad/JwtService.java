@@ -14,6 +14,8 @@ import java.util.Date;
 @Service
 public class JwtService {
 
+    static final String EMITIDO_MS = "emitidoMs";
+
     private final SecretKey signingKey;
     private final long expirationMs;
 
@@ -27,6 +29,8 @@ public class JwtService {
         return Jwts.builder()
                 .subject(userDetails.getUsername())
                 .issuedAt(Date.from(now))
+                // iat va en segundos; esto permite invalidar los tokens anteriores a un cambio de contraseña al milisegundo.
+                .claim(EMITIDO_MS, now.toEpochMilli())
                 .expiration(Date.from(now.plusMillis(expirationMs)))
                 .signWith(signingKey)
                 .compact();
@@ -36,13 +40,19 @@ public class JwtService {
         return extractClaims(token).getSubject();
     }
 
-    public boolean isTokenValid(String token, UserDetails userDetails) {
-        String username = extractUsername(token);
-        return username.equals(userDetails.getUsername()) && !isTokenExpired(token);
-    }
-
-    private boolean isTokenExpired(String token) {
-        return extractClaims(token).getExpiration().before(new Date());
+    /**
+     * Válido si es de ese usuario, no ha caducado y se emitió después del último cambio de contraseña
+     * ({@code credencialesDesde}).
+     */
+    public boolean isTokenValid(String token, UserDetails userDetails, java.time.LocalDateTime credencialesDesde) {
+        var claims = extractClaims(token);
+        if (!claims.getSubject().equalsIgnoreCase(userDetails.getUsername())) return false;
+        if (claims.getExpiration().before(new Date())) return false;
+        if (credencialesDesde == null) return true;
+        var milis = claims.get(EMITIDO_MS, Long.class);
+        var instante = milis != null ? Instant.ofEpochMilli(milis) : claims.getIssuedAt().toInstant();
+        var emitido = java.time.LocalDateTime.ofInstant(instante, java.time.ZoneId.systemDefault());
+        return !emitido.isBefore(credencialesDesde);
     }
 
     private Claims extractClaims(String token) {

@@ -1,6 +1,6 @@
 import { Component } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { Router } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { HttpErrorResponse } from '@angular/common/http';
 import { AuthService } from './auth.service';
 import { mensajeError } from '../shared/api.service';
@@ -15,6 +15,9 @@ import { mensajeError } from '../shared/api.service';
         <h1>Bodega</h1>
         <p class="subtitle">Gestión de Bodega</p>
 
+        @if (aviso) {
+          <div class="alert alert-info">{{ aviso }}</div>
+        }
         @if (error) {
           <div class="alert alert-error">{{ error }}</div>
         }
@@ -60,7 +63,13 @@ export class LoginComponent {
   error = '';
   loading = false;
 
-  constructor(private auth: AuthService, private router: Router) {}
+  /** Por qué se ha vuelto al login: sesión caducada (interceptor) o contraseña cambiada (Mi cuenta). */
+  aviso = '';
+  constructor(private auth: AuthService, private router: Router, route: ActivatedRoute) {
+    const params = route.snapshot.queryParamMap;
+    if (params.get('caducada')) this.aviso = 'Tu sesión ha caducado o ya no es válida: vuelve a entrar.';
+    if (params.get('password')) this.aviso = 'Contraseña cambiada: entra con la nueva.';
+  }
 
   login() {
     this.loading = true;
@@ -69,6 +78,7 @@ export class LoginComponent {
       next: () => this.router.navigate(['/']),
       // Antes todo error era "Credenciales inválidas", también un servidor caído o el permiso de red local denegado.
       error: (err: HttpErrorResponse) => {
+        this.aviso = '';
         this.error = err.status === 401 ? 'Credenciales inválidas'
           : err.status === 0 ? 'No se puede conectar con el servidor. Comprueba la conexión y, en Android, el permiso de red local (Ajustes de la app > Permisos > Dispositivos cercanos).'
           : mensajeError(err, 'No se pudo iniciar sesión');

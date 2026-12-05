@@ -45,19 +45,33 @@ public class SecurityConfig {
                 .csrf(AbstractHttpConfigurer::disable)
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .exceptionHandling(ex -> ex
-                        .authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)))
+                        .authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED))
+                        // 403 con ProblemDetail, como el resto de errores, para que el frontend muestre el motivo.
+                        .accessDeniedHandler((request, response, e) -> {
+                            response.setStatus(HttpStatus.FORBIDDEN.value());
+                            response.setContentType("application/problem+json;charset=UTF-8");
+                            response.getWriter().write(
+                                    "{\"title\":\"Forbidden\",\"status\":403,\"detail\":\"No tienes permiso para esta acción: pídesela a un administrador\"}");
+                        }))
                 .authorizeHttpRequests(auth -> auth
-                        .requestMatchers("/api/auth/**").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/auth/login").permitAll()
+                        .requestMatchers("/api/auth/**").authenticated()
                         // Página de error interna: sin esto, un 400/405 que Spring reenvía a /error acaba en 401.
                         .requestMatchers("/error").permitAll()
                         // Comprobación de vida para Docker y el proxy; el resto de Actuator no se expone por web.
                         .requestMatchers(HttpMethod.GET, "/actuator/health", "/actuator/health/**").permitAll()
-                        .requestMatchers("/actuator/**").authenticated()
+                        .requestMatchers("/actuator/**").hasRole("ADMIN")
+                        .requestMatchers("/api/usuarios/**").hasRole("ADMIN")
+                        // Consultar, cualquiera con sesión.
                         .requestMatchers(HttpMethod.GET, "/api/**").authenticated()
-                        .requestMatchers(HttpMethod.POST, "/api/**").authenticated()
-                        .requestMatchers(HttpMethod.PUT, "/api/**").authenticated()
-                        .requestMatchers(HttpMethod.DELETE, "/api/**").authenticated()
-                        .requestMatchers("/api/**").authenticated()
+                        // Trabajo diario del operario (Rol.OPERARIO): embotellar, vender, entradas y ajustes de
+                        // stock, y crear, ejecutar o cancelar tareas.
+                        .requestMatchers(HttpMethod.POST, "/api/acciones/embotellar", "/api/ventas",
+                                "/api/movimientos/entrada", "/api/movimientos/ajuste",
+                                "/api/tareas", "/api/tareas/*/ejecutar", "/api/tareas/*/cancelar")
+                        .hasAnyRole("ADMIN", "OPERARIO")
+                        // Todo lo demás que cambia datos (fichas, catálogo, borrados), solo el administrador.
+                        .requestMatchers("/api/**").hasRole("ADMIN")
                         // Si la consola H2 está activa, su permitAll de arriba va antes y gana.
                         .requestMatchers("/h2-console/**").authenticated()
                         // El frontend empaquetado en el jar (index.html, JS, CSS y rutas del SPA): no lleva datos,

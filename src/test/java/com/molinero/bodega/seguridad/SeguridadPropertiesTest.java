@@ -8,8 +8,8 @@ import org.springframework.context.annotation.Configuration;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * La aplicación no debe arrancar sin credenciales o con credenciales vacías: una variable de entorno definida pero
- * vacía (por ejemplo {@code BODEGA_ADMIN_PASSWORD=}) dejaría al administrador sin contraseña.
+ * La aplicación no debe arrancar sin secreto JWT o con uno corto. La contraseña del administrador solo hace falta
+ * en el primer arranque, con la tabla de usuarios vacía: lo comprueba {@code AdminInicial} (AdminInicialTest).
  */
 class SeguridadPropertiesTest {
 
@@ -54,19 +54,5 @@ class SeguridadPropertiesTest {
         contexto.withPropertyValues("bodega.jwt.secret=corto", "bodega.admin.password=clave-local")
                 .run(ctx -> assertThat(ctx).hasFailed()
                         .getFailure().rootCause().hasMessageContaining("secret"));
-    }
-
-    @Test
-    void sinPasswordDeAdmin_noArranca() {
-        contexto.withPropertyValues("bodega.jwt.secret=" + SECRETO_VALIDO)
-                .run(ctx -> assertThat(ctx).hasFailed()
-                        .getFailure().rootCause().hasMessageContaining("password"));
-    }
-
-    @Test
-    void passwordDeAdminVacia_noArranca() {
-        contexto.withPropertyValues("bodega.jwt.secret=" + SECRETO_VALIDO, "bodega.admin.password=")
-                .run(ctx -> assertThat(ctx).hasFailed()
-                        .getFailure().rootCause().hasMessageContaining("password"));
     }
 }

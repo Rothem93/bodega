@@ -1,6 +1,7 @@
 import { Component, OnInit, computed, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { CommonModule } from '@angular/common';
+import { SiAdminDirective } from '../auth/si-admin.directive';
 import { ActivatedRoute, Router } from '@angular/router';
 import { ApiService, Page, mensajeError } from '../shared/api.service';
 
@@ -19,7 +20,7 @@ const FORM_VACIO: VentaForm = { botellaId: null, cantidad: 1, precioUnitario: nu
 @Component({
   selector: 'app-venta-list',
   standalone: true,
-  imports: [FormsModule, CommonModule],
+  imports: [FormsModule, CommonModule, SiAdminDirective],
   template: `
     <div class="card">
       <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px">
@@ -76,7 +77,7 @@ const FORM_VACIO: VentaForm = { botellaId: null, cantidad: 1, precioUnitario: nu
               <td>{{ v.precioUnitario | number:'1.2-2' }} €</td>
               <td>{{ v.precioTotal | number:'1.2-2' }} €</td>
               <td>{{ v.observaciones ?? '-' }}</td>
-              <td><button class="btn btn-danger btn-sm" (click)="eliminar(v)">Eliminar</button></td>
+              <td><button *siAdmin class="btn btn-danger btn-sm" (click)="eliminar(v)">Eliminar</button></td>
             </tr>
           } @empty {
             <tr><td colspan="7" style="text-align:center; color:#888">No hay ventas{{ hayFiltros() ? ' con estos filtros' : '' }}.</td></tr>

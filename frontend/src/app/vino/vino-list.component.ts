@@ -1,6 +1,7 @@
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { CommonModule } from '@angular/common';
+import { SiAdminDirective } from '../auth/si-admin.directive';
 import { ApiService, Page, mensajeError } from '../shared/api.service';
 import { editarDesdeUrl } from '../shared/editar-desde-url';
 import { CatalogoOpcionesService, Opcion } from '../shared/catalogo-opciones.service';
@@ -22,12 +23,12 @@ const FORM_VACIO: VinoForm = {
 @Component({
   selector: 'app-vino-list',
   standalone: true,
-  imports: [FormsModule, CommonModule],
+  imports: [FormsModule, CommonModule, SiAdminDirective],
   template: `
     <div class="card">
       <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px">
         <h2>Vinos</h2>
-        <button class="btn btn-primary" (click)="openForm()">+ Nuevo Vino</button>
+        <button *siAdmin class="btn btn-primary" (click)="openForm()">+ Nuevo Vino</button>
       </div>
       @if (errorListado()) { <div class="alert alert-error">{{ errorListado() }}</div> }
       <div class="table-responsive"><table>
@@ -43,8 +44,8 @@ const FORM_VACIO: VinoForm = {
               <td>{{ v.coste | number:'1.2-2' }}</td>
               <td><code>{{ v.codigoBarras ?? '-' }}</code></td>
               <td>
-                <button class="btn btn-secondary btn-sm" (click)="openForm(v)">Editar</button>
-                <button class="btn btn-danger btn-sm" (click)="eliminar(v.id)" style="margin-left:4px">Eliminar</button>
+                <button *siAdmin class="btn btn-secondary btn-sm" (click)="openForm(v)">Editar</button>
+                <button *siAdmin class="btn btn-danger btn-sm" (click)="eliminar(v.id)" style="margin-left:4px">Eliminar</button>
               </td>
             </tr>
           }

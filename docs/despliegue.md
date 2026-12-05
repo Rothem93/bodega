@@ -16,6 +16,8 @@ docker compose up -d --build
 - `caddy`: HTTPS automático. Con un dominio público pide el certificado a Let's Encrypt; con `localhost` usa una CA local y el navegador avisa.
 - `backup`: `pg_dump` diario comprimido en `./backups`, conservando `BACKUP_DIAS` días (14 por defecto).
 
+`BODEGA_ADMIN_USERNAME` y `BODEGA_ADMIN_PASSWORD` crean el administrador en el primer arranque; después cambia su contraseña en Mi cuenta y da de alta al resto en Usuarios (rol Operario para el trabajo diario).
+
 La web queda en `https://<dominio>/` y la API en `https://<dominio>/api`, que es la URL que hay que poner en la app.
 
 Restaurar una copia:

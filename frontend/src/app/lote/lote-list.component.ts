@@ -1,6 +1,7 @@
 import { Component, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { CommonModule } from '@angular/common';
+import { SiAdminDirective } from '../auth/si-admin.directive';
 import { ApiService, Page, mensajeError } from '../shared/api.service';
 import { editarDesdeUrl } from '../shared/editar-desde-url';
 
@@ -12,12 +13,12 @@ interface Lote {
 @Component({
   selector: 'app-lote-list',
   standalone: true,
-  imports: [FormsModule, CommonModule],
+  imports: [FormsModule, CommonModule, SiAdminDirective],
   template: `
     <div class="card">
       <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px">
         <h2>Lotes</h2>
-        <button class="btn btn-primary" (click)="openForm()">+ Nuevo Lote</button>
+        <button *siAdmin class="btn btn-primary" (click)="openForm()">+ Nuevo Lote</button>
       </div>
       @if (errorListado()) { <div class="alert alert-error">{{ errorListado() }}</div> }
       <div class="table-responsive"><table>
@@ -31,8 +32,8 @@ interface Lote {
               <td>{{ l.variedad ?? '-' }}</td>
               <td><code>{{ l.codigoBarras ?? '-' }}</code></td>
               <td>
-                <button class="btn btn-secondary btn-sm" (click)="openForm(l)">Editar</button>
-                <button class="btn btn-danger btn-sm" (click)="eliminar(l.id)" style="margin-left:4px">Eliminar</button>
+                <button *siAdmin class="btn btn-secondary btn-sm" (click)="openForm(l)">Editar</button>
+                <button *siAdmin class="btn btn-danger btn-sm" (click)="eliminar(l.id)" style="margin-left:4px">Eliminar</button>
               </td>
             </tr>
           }

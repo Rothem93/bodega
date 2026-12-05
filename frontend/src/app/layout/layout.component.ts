@@ -1,11 +1,12 @@
-import { Component, signal } from '@angular/core';
+import { Component, OnInit, signal } from '@angular/core';
 import { RouterOutlet, RouterLink, RouterLinkActive, Router } from '@angular/router';
 import { AuthService } from '../auth/auth.service';
+import { SiAdminDirective } from '../auth/si-admin.directive';
 
 @Component({
   selector: 'app-layout',
   standalone: true,
-  imports: [RouterOutlet, RouterLink, RouterLinkActive],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, SiAdminDirective],
   template: `
     <nav class="navbar">
       <div class="nav-brand">Bodega</div>
@@ -29,6 +30,9 @@ import { AuthService } from '../auth/auth.service';
         <a routerLink="/materiales-auxiliares" routerLinkActive="active" (click)="menuOpen.set(false)">Auxiliares</a>
         <a routerLink="/productos-enologicos" routerLinkActive="active" (click)="menuOpen.set(false)">Enológicos</a>
         <a routerLink="/catalogo" routerLinkActive="active" (click)="menuOpen.set(false)">Catálogo</a>
+        <a *siAdmin routerLink="/usuarios" routerLinkActive="active" (click)="menuOpen.set(false)">Usuarios</a>
+        <a routerLink="/cuenta" routerLinkActive="active" (click)="menuOpen.set(false)" class="nav-cuenta"
+           [title]="'Mi cuenta (' + (auth.esAdmin() ? 'administrador' : 'operario') + ')'">{{ auth.usuario()?.username ?? 'Mi cuenta' }}</a>
         <a class="nav-logout-mobile" (click)="logout()">Salir</a>
       </div>
       <button class="btn btn-secondary btn-sm nav-logout-desktop" (click)="logout()">Salir</button>
@@ -99,10 +103,13 @@ import { AuthService } from '../auth/auth.service';
     }
   `]
 })
-export class LayoutComponent {
+export class LayoutComponent implements OnInit {
   menuOpen = signal(false);
 
-  constructor(private auth: AuthService, private router: Router) {}
+  constructor(readonly auth: AuthService, private router: Router) {}
+
+  /** Rol al día: sesiones abiertas antes de existir los roles, o un cambio de rol hecho por un administrador. */
+  ngOnInit() { this.auth.refrescarUsuario(); }
 
   logout() {
     this.menuOpen.set(false);
