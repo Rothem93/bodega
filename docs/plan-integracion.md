@@ -8,7 +8,9 @@ Orden recomendado: **Fase 0 → 1 → 2 → 3 → 4**. La Fase 1 corrige errores
 
 ## Fase 0 — Base del proyecto
 
-### 0.1 Inicializar control de versiones
+### 0.1 Inicializar control de versiones — HECHO
+
+> Resuelto: repositorio git en la rama `develop` con un primer commit de todo el proyecto. `.gitignore` excluye además `frontend/node_modules/`, `frontend/.angular/`, `frontend/dist/`, `.mm-harness-cache/`, `.claude/settings.local.json` y `.DS_Store`. Revisado antes del commit: ninguna carpeta generada ni credencial real (solo valores ficticios de tests y la plantilla `application-local.example.yml`). Sin remoto configurado.
 - **Problema**: el directorio no es un repositorio git.
 - **Cambio**: `git init`, revisar `.gitignore` (excluir `target/`, `frontend/node_modules/`, `frontend/.angular/`, `.mm-harness-cache/`), primer commit en `develop`.
 - **Aceptación**: `git status` limpio tras el primer commit; ninguna carpeta generada versionada.
