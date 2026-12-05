@@ -205,7 +205,7 @@ Todas como componentes standalone con signals, igual que las existentes, y enlaz
 - Tests de integración sin `@Transactional` de clase para los flujos con varias transacciones — HECHO: tareas (`TareaEjecucionFallidaIntegrationTest`, ya existía), embotellado que falla en el último descuento sin dejar nada descontado (`EmbotellarFallidoIntegrationTest`) y venta y borrado de venta por HTTP, incluido el 409 sin stock (`VentaFlujoIntegrationTest`).
 - Tests de validación por HTTP — HECHO: `ValidacionPeticionesHttpTest` cubre `TareaRequest` y `EmbotellarRequest` (400 con un mensaje por campo en `errores`); `VentaRequest` ya lo cubría `VentaValidacionIntegrationTest`. Se usa `@SpringBootTest` con MockMvc en vez de `@WebMvcTest` para pasar por la seguridad real y el `GlobalExceptionHandler`.
 - Test de `TareaScheduler` con una tarea que falla seguida de una correcta — ya cubierto: `TareaSchedulerTest` (unitario) y `TareaEjecucionFallidaIntegrationTest.planificador_tareaQueFalla_noBloqueaLasSiguientes` (integración).
-- Frontend: añadir `ng test` con pruebas de los servicios y del formulario dinámico de tareas. Pendiente: necesita instalar dependencias de test (Karma y Jasmine) desde npm.
+- Frontend: `ng test` — HECHO, con el builder Jest de Angular (experimental en Angular 19; sin navegador, jsdom). Pruebas de `ApiService` y `mensajeError`, de `CatalogoOpcionesService` (caché, refresco, reintento) y del formulario dinámico de tareas (`RouterTestingHarness` y `HttpTestingController`).
 - `ModularityTests` en verde con los módulos nuevos (`panel`).
 
 ---

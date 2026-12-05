@@ -29,7 +29,11 @@ BODEGA_API_URL=http://localhost:18080 npx ng serve   # backend en otro puerto
 npx ng build
 ```
 
-No hay script de tests ni linter configurado en el frontend.
+```bash
+npm test          # ng test con el builder Jest de Angular (experimental en Angular 19): sin navegador, jsdom
+```
+
+Los specs (`*.spec.ts`) usan `HttpTestingController` para la API y `RouterTestingHarness` cuando el componente lee query params. No hay linter configurado.
 
 Consola H2 en `http://localhost:8080/h2-console` (JDBC `jdbc:h2:mem:bodega`, usuario `sa`); `SecurityConfig` solo la deja abierta si `spring.h2.console.enabled` es true (en `prod` no). Login de la API: `POST /api/auth/login` con el usuario admin configurado; el resto de `/api/**` exige `Authorization: Bearer <jwt>`.
 
