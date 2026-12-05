@@ -27,6 +27,18 @@ spring:
 server:
   port: 8080
 
+# Solo /actuator/health por web, sin detalles (estado UP/DOWN); lo usan el healthcheck de Docker y el proxy.
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      show-details: never
+      probes:
+        enabled: true
+
 # Sin valores por defecto para los secretos: si faltan o están vacíos la aplicación no arranca
 # (validación en JwtProperties y AdminProperties).
 bodega:

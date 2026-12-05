@@ -1,0 +1,14 @@
+.git
+.claude
+.mm-harness-cache
+target
+application-local.yml
+.env
+backups
+frontend/node_modules
+frontend/.angular
+frontend/dist
+frontend/android
+frontend/ios
+*.jks
+*.keystore

@@ -50,6 +50,9 @@ public class SecurityConfig {
                         .requestMatchers("/api/auth/**").permitAll()
                         // Página de error interna: sin esto, un 400/405 que Spring reenvía a /error acaba en 401.
                         .requestMatchers("/error").permitAll()
+                        // Comprobación de vida para Docker y el proxy; el resto de Actuator no se expone por web.
+                        .requestMatchers(HttpMethod.GET, "/actuator/health", "/actuator/health/**").permitAll()
+                        .requestMatchers("/actuator/**").authenticated()
                         .requestMatchers(HttpMethod.GET, "/api/**").authenticated()
                         .requestMatchers(HttpMethod.POST, "/api/**").authenticated()
                         .requestMatchers(HttpMethod.PUT, "/api/**").authenticated()

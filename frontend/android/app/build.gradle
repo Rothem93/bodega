@@ -7,14 +7,39 @@ def junitVersion = rootProject.ext.junitVersion
 def androidxJunitVersion = rootProject.ext.androidxJunitVersion
 def androidxEspressoCoreVersion = rootProject.ext.androidxEspressoCoreVersion
 
+// Firma de release: android/keystore.properties (fuera de git, ver keystore.properties.example) o variables de
+// entorno BODEGA_KEYSTORE_FILE, BODEGA_KEYSTORE_PASSWORD, BODEGA_KEY_ALIAS y BODEGA_KEY_PASSWORD (CI).
+// Sin ninguna de las dos, assembleRelease genera un APK sin firmar, que no se puede instalar.
+def firma = new Properties()
+def ficheroFirma = rootProject.file('keystore.properties')
+if (ficheroFirma.exists()) {
+    ficheroFirma.withInputStream { firma.load(it) }
+}
+def valorFirma = { String clave, String variable -> System.getenv(variable) ?: firma.getProperty(clave) }
+def keystoreFirma = valorFirma('storeFile', 'BODEGA_KEYSTORE_FILE')
+
+// versionCode: BODEGA_VERSION_CODE si está definida; si no, el número de commits, que crece con cada beta.
+// versionName: la versión de package.json más ese número.
+def numeroCommits = {
+    try {
+        def proceso = ['git', 'rev-list', '--count', 'HEAD'].execute(null, rootProject.projectDir)
+        def salida = proceso.text.trim()
+        return proceso.waitFor() == 0 && salida ? salida.toInteger() : 1
+    } catch (Exception ignored) {
+        return 1
+    }
+}
+def codigoVersion = (System.getenv('BODEGA_VERSION_CODE') ?: numeroCommits()).toString().toInteger()
+def versionPaquete = new groovy.json.JsonSlurper().parse(rootProject.file('../package.json')).version
+
 android {
     namespace = "com.molinero.bodega"
     compileSdk = rootProject.ext.compileSdkVersion
     defaultConfig {
         applicationId "com.molinero.bodega"
         minSdkVersion rootProject.ext.minSdkVersion
-        versionCode 1
-        versionName "1.0"
+        versionCode codigoVersion
+        versionName "${versionPaquete}-beta.${codigoVersion}"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -22,8 +47,21 @@ android {
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+    signingConfigs {
+        release {
+            if (keystoreFirma) {
+                storeFile rootProject.file(keystoreFirma)
+                storePassword valorFirma('storePassword', 'BODEGA_KEYSTORE_PASSWORD')
+                keyAlias valorFirma('keyAlias', 'BODEGA_KEY_ALIAS')
+                keyPassword valorFirma('keyPassword', 'BODEGA_KEY_PASSWORD')
+            }
+        }
+    }
     buildTypes {
         release {
+            if (keystoreFirma) {
+                signingConfig signingConfigs.release
+            }
             minifyEnabled true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }

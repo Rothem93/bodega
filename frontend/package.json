@@ -6,7 +6,8 @@
     "start": "ng serve",
     "build": "ng build",
     "test": "ng test",
-    "build:movil": "ng build -c movil && cap sync"
+    "build:movil": "ng build -c movil && cap sync",
+    "beta:android": "node scripts/beta-android.mjs"
   },
   "private": true,
   "dependencies": {

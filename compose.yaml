@@ -1,0 +1,86 @@
+# Despliegue completo: PostgreSQL, la aplicación (API + frontend), Caddy con HTTPS y copias de seguridad diarias.
+#   cp docker/env.example .env   # y rellenar
+#   docker compose up -d --build
+# Detrás de un proxy que inspecciona TLS: BODEGA_CA_FILE con la ruta de su CA (PEM) en .env para construir la imagen.
+name: bodega
+
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: bodega
+      POSTGRES_USER: bodega
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Falta DB_PASSWORD en .env}
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U bodega -d bodega"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  app:
+    build:
+      context: .
+      secrets:
+        - ca
+    image: bodega:latest
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      SPRING_PROFILES_ACTIVE: prod
+      DB_URL: jdbc:postgresql://db:5432/bodega
+      DB_USERNAME: bodega
+      DB_PASSWORD: ${DB_PASSWORD:?Falta DB_PASSWORD en .env}
+      BODEGA_JWT_SECRET: ${BODEGA_JWT_SECRET:?Falta BODEGA_JWT_SECRET en .env}
+      BODEGA_ADMIN_USERNAME: ${BODEGA_ADMIN_USERNAME:-admin}
+      BODEGA_ADMIN_PASSWORD: ${BODEGA_ADMIN_PASSWORD:?Falta BODEGA_ADMIN_PASSWORD en .env}
+      # Detrás de Caddy: respeta X-Forwarded-Proto/Host para que las URLs generadas sean https.
+      SERVER_FORWARD_HEADERS_STRATEGY: native
+    # Sin puerto publicado: solo se llega a través de Caddy. Para depurar en local: ports "127.0.0.1:8080:8080".
+    expose:
+      - "8080"
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on:
+      app:
+        condition: service_healthy
+    environment:
+      BODEGA_DOMINIO: ${BODEGA_DOMINIO:-localhost}
+    ports:
+      - "${BODEGA_PUERTO_HTTP:-80}:80"
+      - "${BODEGA_PUERTO_HTTPS:-443}:443"
+    volumes:
+      - ./docker/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+
+  backup:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      POSTGRES_DB: bodega
+      POSTGRES_USER: bodega
+      PGPASSWORD: ${DB_PASSWORD:?Falta DB_PASSWORD en .env}
+      BACKUP_DIAS: ${BACKUP_DIAS:-14}
+    entrypoint: ["/bin/sh", "/backup.sh"]
+    volumes:
+      - ./docker/backup.sh:/backup.sh:ro
+      - ./backups:/backups
+
+volumes:
+  db-data:
+  caddy-data:
+  caddy-config:
+
+secrets:
+  ca:
+    file: ${BODEGA_CA_FILE:-./docker/sin-ca.pem}

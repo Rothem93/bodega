@@ -35,6 +35,7 @@ App híbrida (Capacitor 9, desde `frontend/`): el mismo Angular dentro de un pro
 npm run build:movil                      # ng build -c movil (dist/bodega-movil) + npx cap sync
 cd android && ./gradlew assembleDebug    # APK en app/build/outputs/apk/debug; necesita JDK 21 y ANDROID_HOME
 npx cap open android                     # abrir en Android Studio
+npm run beta:android -- --api-url https://<dominio>/api [--aab]   # APK/AAB de release firmado en dist/beta
 ```
 
 - La URL de la API es fija al compilar: `src/environments/api-movil.json` (por defecto `http://10.0.2.2:8080/api`, el Mac visto desde el emulador). `capacitor.config.ts` lee el mismo fichero y solo permite tráfico sin cifrar si la URL es `http://`. El CORS del backend admite los orígenes del WebView (`https://localhost` en Android, `capacitor://localhost` en iOS).
@@ -43,6 +44,13 @@ npx cap open android                     # abrir en Android Studio
 - iOS no está generado: el plugin de ML Kit no admite SPM y hace falta Xcode y CocoaPods. Con ellos: `npx cap add ios --packagemanager CocoaPods` y añadir `NSCameraUsageDescription` a `ios/App/App/Info.plist`.
 
 Producción: el frontend va dentro del jar. Primero `npm run build` en `frontend/` y después `./mvnw package` en la raíz: el `pom.xml` copia `frontend/dist/bodega-frontend/browser` a `static/` del classpath. Si no se ha construido el frontend, el jar sale solo con la API, sin avisar.
+
+Despliegue con Docker (`Dockerfile` multi-etapa que hace los dos pasos, `compose.yaml` con PostgreSQL, Caddy para HTTPS y copias diarias de `pg_dump`), beta de Android firmada y CI de GitHub Actions (`.github/workflows/ci.yml`): ver `docs/despliegue.md`. Notas:
+
+- Firma de release: `frontend/android/keystore.properties` (fuera de git) o variables `BODEGA_KEYSTORE_FILE`, `BODEGA_KEYSTORE_PASSWORD`, `BODEGA_KEY_ALIAS`, `BODEGA_KEY_PASSWORD`. Sin ellas `assembleRelease` genera un APK sin firmar. `versionCode` es el número de commits (`git rev-list --count HEAD`) o `BODEGA_VERSION_CODE`.
+- El release usa R8 (`minifyEnabled`); al añadir un plugin nativo propio, comprueba la build de release en el emulador, no solo la de depuración (en release no hay DevTools en el WebView).
+- `package-lock.json` debe apuntar a `registry.npmjs.org`: con el npm del Mac configurado contra el Nexus corporativo, `npm install` puede escribir URLs de ese registro, que no se alcanzan desde Docker ni desde GitHub. Revisa el diff del lockfile.
+- Solo `/actuator/health` se expone por web (sin detalles, abierto); el resto de `/actuator/**` exige token.
 
 ```bash
 npm test          # ng test con el builder Jest de Angular (experimental en Angular 19): sin navegador, jsdom

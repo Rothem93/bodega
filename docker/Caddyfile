@@ -1,0 +1,6 @@
+# HTTPS automático: con un dominio público (BODEGA_DOMINIO) Caddy pide el certificado a Let's Encrypt; con
+# "localhost" usa su propia CA local (el navegador avisará). El backend no se publica: solo se llega por aquí.
+{$BODEGA_DOMINIO:localhost} {
+	encode zstd gzip
+	reverse_proxy app:8080
+}
