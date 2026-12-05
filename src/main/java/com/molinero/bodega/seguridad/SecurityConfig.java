@@ -74,7 +74,9 @@ public class SecurityConfig {
     @Bean
     public CorsConfigurationSource corsConfigurationSource() {
         var config = new CorsConfiguration();
-        config.setAllowedOrigins(List.of("http://localhost:4200"));
+        // ng serve, y la app híbrida (Capacitor): su WebView carga el frontend desde https://localhost en Android y
+        // capacitor://localhost en iOS, y llama a la API con su URL completa (environment.movil.ts).
+        config.setAllowedOrigins(List.of("http://localhost:4200", "https://localhost", "capacitor://localhost"));
         config.setAllowedMethods(List.of("GET", "POST", "PUT", "DELETE", "OPTIONS"));
         config.setAllowedHeaders(List.of("*"));
         config.setAllowCredentials(true);

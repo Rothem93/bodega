@@ -39,6 +39,23 @@
               "optimization": false,
               "extractLicenses": false,
               "sourceMap": true
+            },
+            "movil": {
+              "outputPath": "dist/bodega-movil",
+              "fileReplacements": [
+                {
+                  "replace": "src/environments/environment.ts",
+                  "with": "src/environments/environment.movil.ts"
+                }
+              ],
+              "budgets": [
+                {
+                  "type": "initial",
+                  "maximumWarning": "500kB",
+                  "maximumError": "1MB"
+                }
+              ],
+              "outputHashing": "all"
             }
           },
           "defaultConfiguration": "production"

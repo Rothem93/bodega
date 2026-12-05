@@ -29,6 +29,19 @@ BODEGA_API_URL=http://localhost:18080 npx ng serve   # backend en otro puerto
 npx ng build
 ```
 
+App híbrida (Capacitor 9, desde `frontend/`): el mismo Angular dentro de un proyecto nativo en `android/` (en git; sus `build/` y `assets/public` no).
+
+```bash
+npm run build:movil                      # ng build -c movil (dist/bodega-movil) + npx cap sync
+cd android && ./gradlew assembleDebug    # APK en app/build/outputs/apk/debug; necesita JDK 21 y ANDROID_HOME
+npx cap open android                     # abrir en Android Studio
+```
+
+- La URL de la API es fija al compilar: `src/environments/api-movil.json` (por defecto `http://10.0.2.2:8080/api`, el Mac visto desde el emulador). `capacitor.config.ts` lee el mismo fichero y solo permite tráfico sin cifrar si la URL es `http://`. El CORS del backend admite los orígenes del WebView (`https://localhost` en Android, `capacitor://localhost` en iOS).
+- Android 17 (`targetSdk 37`) pide `ACCESS_LOCAL_NETWORK` para llegar a IPs de la red local; sin él las peticiones fallan con `net::ERR_LOCAL_NETWORK_PERMISSION_MISSING` y el login dice "Credenciales inválidas". En el emulador: `adb shell pm grant com.molinero.bodega android.permission.ACCESS_LOCAL_NETWORK`.
+- El escáner usa ML Kit (`@capacitor-mlkit/barcode-scanning`, `BarcodeScanner.scan()`) en la app y `html5-qrcode` en la web. En Android descarga el módulo de Google la primera vez.
+- iOS no está generado: el plugin de ML Kit no admite SPM y hace falta Xcode y CocoaPods. Con ellos: `npx cap add ios --packagemanager CocoaPods` y añadir `NSCameraUsageDescription` a `ios/App/App/Info.plist`.
+
 Producción: el frontend va dentro del jar. Primero `npm run build` en `frontend/` y después `./mvnw package` en la raíz: el `pom.xml` copia `frontend/dist/bodega-frontend/browser` a `static/` del classpath. Si no se ha construido el frontend, el jar sale solo con la API, sin avisar.
 
 ```bash

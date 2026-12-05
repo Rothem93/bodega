@@ -4,6 +4,7 @@ import { CommonModule } from '@angular/common';
 import { ApiService } from '../shared/api.service';
 import { ActivatedRoute, Router } from '@angular/router';
 import { RUTA_POR_TIPO } from '../shared/rutas';
+import { Capacitor } from '@capacitor/core';
 
 declare const Html5Qrcode: any;
 
@@ -84,8 +85,13 @@ export class ScannerComponent implements OnInit, OnDestroy {
   }
 
   async startScanner() {
-    this.scanning.set(true);
     this.error.set('');
+    // En la app híbrida, el escáner nativo de ML Kit: más rápido y fiable con códigos de barras que la cámara web.
+    if (Capacitor.isNativePlatform()) {
+      await this.escanearNativo();
+      return;
+    }
+    this.scanning.set(true);
 
     await new Promise(r => setTimeout(r, 100));
 
@@ -104,6 +110,32 @@ export class ScannerComponent implements OnInit, OnDestroy {
     } catch (err) {
       this.error.set('No se pudo acceder a la cámara. Usa el modo manual.');
       this.scanning.set(false);
+    }
+  }
+
+  /**
+   * Abre la pantalla de escaneo del sistema (Google Code Scanner en Android, sin permiso de cámara). En Android el
+   * módulo de Google se descarga la primera vez: mientras tanto se avisa y se puede usar el código manual.
+   */
+  private async escanearNativo() {
+    const { BarcodeScanner } = await import('@capacitor-mlkit/barcode-scanning');
+    try {
+      if (Capacitor.getPlatform() === 'android') {
+        const { available } = await BarcodeScanner.isGoogleBarcodeScannerModuleAvailable();
+        if (!available) {
+          await BarcodeScanner.installGoogleBarcodeScannerModule();
+          this.error.set('Se está descargando el escáner de Google. Vuelve a intentarlo en unos segundos.');
+          return;
+        }
+      }
+      const { barcodes } = await BarcodeScanner.scan();
+      const codigo = barcodes[0]?.rawValue;
+      if (codigo) this.buscar(codigo);
+    } catch (err: any) {
+      // Cerrar el escáner sin leer nada no es un error.
+      if (!/cancel/i.test(err?.message ?? '')) {
+        this.error.set('No se pudo abrir el escáner. Usa el modo manual.');
+      }
     }
   }
 
