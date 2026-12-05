@@ -202,11 +202,11 @@ Todas como componentes standalone con signals, igual que las existentes, y enlaz
 
 ## Fase 4 — Pruebas y calidad
 
-- Tests de integración sin `@Transactional` de clase para los flujos con varias transacciones (tareas, embotellado con fallo, venta y borrado de venta).
-- Tests de validación (`@WebMvcTest`) de `TareaRequest`, `VentaRequest` y `EmbotellarRequest`.
-- Test de `TareaScheduler` con una tarea que falla seguida de una correcta.
-- Frontend: añadir `ng test` (hoy `package.json` no tiene script de tests) con pruebas de los servicios y del formulario dinámico de tareas.
-- Mantener `ModularityTests` en verde: los módulos nuevos (`panel`) solo usan las interfaces públicas de los demás.
+- Tests de integración sin `@Transactional` de clase para los flujos con varias transacciones — HECHO: tareas (`TareaEjecucionFallidaIntegrationTest`, ya existía), embotellado que falla en el último descuento sin dejar nada descontado (`EmbotellarFallidoIntegrationTest`) y venta y borrado de venta por HTTP, incluido el 409 sin stock (`VentaFlujoIntegrationTest`).
+- Tests de validación por HTTP — HECHO: `ValidacionPeticionesHttpTest` cubre `TareaRequest` y `EmbotellarRequest` (400 con un mensaje por campo en `errores`); `VentaRequest` ya lo cubría `VentaValidacionIntegrationTest`. Se usa `@SpringBootTest` con MockMvc en vez de `@WebMvcTest` para pasar por la seguridad real y el `GlobalExceptionHandler`.
+- Test de `TareaScheduler` con una tarea que falla seguida de una correcta — ya cubierto: `TareaSchedulerTest` (unitario) y `TareaEjecucionFallidaIntegrationTest.planificador_tareaQueFalla_noBloqueaLasSiguientes` (integración).
+- Frontend: añadir `ng test` con pruebas de los servicios y del formulario dinámico de tareas. Pendiente: necesita instalar dependencias de test (Karma y Jasmine) desde npm.
+- `ModularityTests` en verde con los módulos nuevos (`panel`).
 
 ---
 
