@@ -1,5 +1,6 @@
 package com.molinero.bodega.venta;
 
+import com.molinero.bodega.movimiento.OrigenMovimiento;
 import com.molinero.bodega.botella.BotellaService;
 import com.molinero.bodega.venta.application.VentaServiceImpl;
 import com.molinero.bodega.venta.domain.Venta;
@@ -17,6 +18,7 @@ import java.util.Optional;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -43,7 +45,7 @@ class VentaServiceTest {
 
         var result = ventaService.create(request);
 
-        verify(botellaService).decrementarCantidad(1L, 10);
+        verify(botellaService).decrementarCantidad(eq(1L), eq(10), any(OrigenMovimiento.class));
         assertThat(result.id()).isEqualTo(1L);
         assertThat(result.cantidad()).isEqualTo(10);
         assertThat(result.fecha()).isNotNull();
@@ -60,7 +62,7 @@ class VentaServiceTest {
 
         ventaService.delete(1L);
 
-        verify(botellaService).incrementarCantidad(5L, 10);
+        verify(botellaService).incrementarCantidad(eq(5L), eq(10), any(OrigenMovimiento.class));
         verify(ventaRepository).delete(venta);
     }
 

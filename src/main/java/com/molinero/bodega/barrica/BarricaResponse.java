@@ -16,14 +16,16 @@ public record BarricaResponse(
         BigDecimal umbralWarning,
         Long tipoBarricaId,
         Long vinoId,
-        String codigoBarras
+        String codigoBarras,
+        Long version
 ) {
 
     public static BarricaResponse from(Barrica b) {
         return new BarricaResponse(
                 b.getId(), b.getNombre(), b.getCapacidad(), b.getCantidad(),
                 b.getFechaLlenado(), b.getFechaVaciado(), b.getGraduacion(),
-                b.getUmbralWarning(), b.getTipoBarricaId(), b.getVinoId(), b.getCodigoBarras()
+                b.getUmbralWarning(), b.getTipoBarricaId(), b.getVinoId(), b.getCodigoBarras(),
+                b.getVersion()
         );
     }
 }

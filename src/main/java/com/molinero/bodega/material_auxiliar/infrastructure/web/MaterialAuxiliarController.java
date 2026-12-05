@@ -18,7 +18,8 @@ public class MaterialAuxiliarController {
     @GetMapping("/{id}") public MaterialAuxiliarResponse findById(@PathVariable Long id) { return service.findById(id); }
     @GetMapping("/codigo-barras/{cb}") public MaterialAuxiliarResponse findByCodigoBarras(@PathVariable String cb) { return service.findByCodigoBarras(cb); }
     @PostMapping @ResponseStatus(HttpStatus.CREATED) public MaterialAuxiliarResponse create(@Valid @RequestBody MaterialAuxiliarRequest r) { return service.create(r); }
-    @PutMapping("/{id}") public MaterialAuxiliarResponse update(@PathVariable Long id, @Valid @RequestBody MaterialAuxiliarRequest r) { return service.update(id, r); }
+    @PutMapping("/{id}") public MaterialAuxiliarResponse update(@PathVariable Long id, @Valid @RequestBody MaterialAuxiliarRequest r,
+            @RequestHeader(value = "If-Match", required = false) Long version) { return service.update(id, r, version); }
     @DeleteMapping("/{id}") @ResponseStatus(HttpStatus.NO_CONTENT) public void delete(@PathVariable Long id) { service.delete(id); }
     @GetMapping("/warnings") public List<MaterialAuxiliarResponse> findBajoUmbral() { return service.findBajoUmbral(); }
 }

@@ -9,12 +9,18 @@ import com.molinero.bodega.botella.domain.Botella;
 import com.molinero.bodega.botella.infrastructure.persistence.BotellaRepository;
 import com.molinero.bodega.uso.Referenciable;
 import com.molinero.bodega.uso.UsosService;
+import com.molinero.bodega.VersionDesfasadaException;
+import com.molinero.bodega.movimiento.MovimientoService;
+import com.molinero.bodega.movimiento.OrigenMovimiento;
+import com.molinero.bodega.movimiento.MotivoMovimiento;
+import com.molinero.bodega.movimiento.TipoStock;
 import jakarta.persistence.EntityNotFoundException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import java.math.BigDecimal;
 import java.util.Collection;
 import java.util.List;
 
@@ -25,6 +31,7 @@ public class BotellaServiceImpl implements BotellaService {
     private final BotellaRepository botellaRepository;
     private final CodigoBarrasService codigos;
     private final UsosService usos;
+    private final MovimientoService movimientos;
 
     @Override
     public Page<BotellaResponse> findAll(Pageable pageable) {
@@ -49,7 +56,7 @@ public class BotellaServiceImpl implements BotellaService {
 
     @Override
     @Transactional
-    public BotellaResponse create(BotellaRequest request) {
+    public BotellaResponse create(BotellaRequest request, OrigenMovimiento origen) {
         var botella = new Botella();
         mapFromRequest(botella, request);
         botella = botellaRepository.save(botella);
@@ -59,20 +66,24 @@ public class BotellaServiceImpl implements BotellaService {
             botella.setCodigoBarras(CodigoBarrasService.codigoBotella(botella.getId()));
         }
         codigos.registrar(TipoCodigo.BOTELLA, botella.getId(), botella.getCodigoBarras());
-        return BotellaResponse.from(botella);
+        apuntar(botella, 0, origen);
+        return BotellaResponse.from(botellaRepository.saveAndFlush(botella));
     }
 
     @Override
     @Transactional
-    public BotellaResponse update(Long id, BotellaRequest request) {
+    public BotellaResponse update(Long id, BotellaRequest request, Long version) {
         var botella = findEntityById(id);
+        VersionDesfasadaException.comprobar(version, botella.getVersion(), "La botella #" + id);
+        int anterior = botella.getCantidad();
         var codigoActual = botella.getCodigoBarras();
         mapFromRequest(botella, request);
         if (botella.getCodigoBarras() == null) {
             botella.setCodigoBarras(codigoActual); // editar sin código no borra el que ya tenía
         }
-        botella = botellaRepository.save(botella);
+        botella = botellaRepository.saveAndFlush(botella);
         codigos.registrar(TipoCodigo.BOTELLA, botella.getId(), botella.getCodigoBarras());
+        apuntar(botella, anterior, OrigenMovimiento.de(MotivoMovimiento.EDICION));
         return BotellaResponse.from(botella);
     }
 
@@ -88,7 +99,7 @@ public class BotellaServiceImpl implements BotellaService {
 
     @Override
     @Transactional
-    public void decrementarCantidad(Long id, int cantidad) {
+    public void decrementarCantidad(Long id, int cantidad, OrigenMovimiento origen) {
         // Un valor negativo sumaría stock en vez de restarlo; las peticiones ya lo validan, esto protege las llamadas internas.
         if (cantidad <= 0) throw new IllegalArgumentException("La cantidad debe ser positiva: " + cantidad);
         var botella = findEntityById(id);
@@ -98,18 +109,34 @@ public class BotellaServiceImpl implements BotellaService {
                     "Stock insuficiente de botellas (disponible: %d, solicitado: %d)"
                             .formatted(botella.getCantidad(), cantidad));
         }
-        botella.setCantidad(nuevaCantidad);
-        botellaRepository.save(botella);
+        cambiar(botella, nuevaCantidad, origen);
     }
 
     @Override
     @Transactional
-    public void incrementarCantidad(Long id, int cantidad) {
-        // Un valor negativo sumaría stock en vez de restarlo; las peticiones ya lo validan, esto protege las llamadas internas.
+    public void incrementarCantidad(Long id, int cantidad, OrigenMovimiento origen) {
         if (cantidad <= 0) throw new IllegalArgumentException("La cantidad debe ser positiva: " + cantidad);
         var botella = findEntityById(id);
-        botella.setCantidad(botella.getCantidad() + cantidad);
-        botellaRepository.save(botella);
+        cambiar(botella, botella.getCantidad() + cantidad, origen);
+    }
+
+    @Override
+    @Transactional
+    public void fijarCantidad(Long id, int cantidad, OrigenMovimiento origen) {
+        if (cantidad < 0) throw new IllegalArgumentException("La cantidad no puede ser negativa: " + cantidad);
+        cambiar(findEntityById(id), cantidad, origen);
+    }
+
+    /** Cambia el stock, guarda (falla con 409 si otra operación lo cambió a la vez) y apunta el movimiento. */
+    private void cambiar(Botella botella, int nueva, OrigenMovimiento origen) {
+        int anterior = botella.getCantidad();
+        botella.setCantidad(nueva);
+        apuntar(botellaRepository.saveAndFlush(botella), anterior, origen);
+    }
+
+    private void apuntar(Botella botella, int anterior, OrigenMovimiento origen) {
+        movimientos.registrar(TipoStock.BOTELLA, botella.getId(), BigDecimal.valueOf(botella.getCantidad() - anterior),
+                BigDecimal.valueOf(botella.getCantidad()), origen);
     }
 
     private Botella findEntityById(Long id) {

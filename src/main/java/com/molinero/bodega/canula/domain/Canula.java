@@ -13,4 +13,7 @@ public class Canula {
     private Integer umbralWarning;
     @Column(name = "tipo_canula_id") private Long tipoCanulaId;
     @Column(name = "codigo_barras", unique = true) private String codigoBarras;
+
+    /** Bloqueo optimista: dos cambios a la vez sobre la misma ficha dan 409 en lugar de pisarse. */
+    @Version private Long version;
 }

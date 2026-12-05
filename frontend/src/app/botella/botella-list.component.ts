@@ -13,7 +13,7 @@ interface Botella {
   cantidad: number; vinoId: number | null; tipoUvaId: number | null;
   tipoBarricaId: number | null; tipoCorchoId: number | null; tipoVinoId: number | null;
   tipoCanulaId: number | null; etiquetaDelanteraId: number | null; etiquetaTraseraId: number | null;
-  codigoBarras: string | null;
+  codigoBarras: string | null; version: number | null;
 }
 
 @Component({
@@ -43,6 +43,7 @@ interface Botella {
                    [class.disabled]="b.cantidad < 1" style="margin-right:4px; text-decoration:none">Vender</a>
                 <a class="btn btn-secondary btn-sm" [routerLink]="['/ventas']" [queryParams]="{ botellaId: b.id }"
                    style="margin-right:4px; text-decoration:none">Ventas</a>
+                <a class="btn btn-secondary btn-sm" [routerLink]="['/movimientos']" [queryParams]="{ tipo: 'BOTELLA', entidadId: b.id }" style="margin-right:4px; text-decoration:none">Historial</a>
                 <button class="btn btn-secondary btn-sm" (click)="openForm(b)">Editar</button>
                 <button class="btn btn-danger btn-sm" (click)="eliminar(b.id)" style="margin-left:4px">Eliminar</button>
               </td>
@@ -68,7 +69,7 @@ interface Botella {
           </div>
           <form (ngSubmit)="guardar()">
             <div class="form-row">
-              <div class="form-group"><label>Cantidad *</label><input type="number" [(ngModel)]="form.cantidad" name="cantidad" required></div>
+              <div class="form-group"><label>Cantidad *</label><input type="number" [(ngModel)]="form.cantidad" name="cantidad" required [disabled]="editing()">@if (editing()) { <small style="color:#888">El stock se cambia con una <a [routerLink]="['/movimientos']" [queryParams]="{ tipo: 'BOTELLA', entidadId: editId, accion: 'entrada' }" (click)="closeForm()">entrada o ajuste</a>, que queda en el historial.</small> }</div>
               <div class="form-group"><label>Código de Barras</label><input [(ngModel)]="form.codigoBarras" name="codigoBarras"></div>
             </div>
             <div class="form-row">
@@ -116,6 +117,8 @@ export class BotellaListComponent implements OnInit {
   errorListado = signal<string | null>(null);
   editing = signal(false);
   editId = 0;
+  /** Versión de la ficha al abrir el formulario: el backend da 409 si otra persona u operación la cambió entretanto. */
+  editVersion: number | null = null;
   /** Vinos y etiquetas para los desplegables; antes se escribía el id a mano. */
   vinos = signal<Opcion[]>([]);
   private etiquetas = signal<Etiqueta[]>([]);
@@ -149,7 +152,7 @@ export class BotellaListComponent implements OnInit {
 
   openForm(b?: Botella) {
     if (b) {
-      this.editing.set(true); this.editId = b.id;
+      this.editing.set(true); this.editId = b.id; this.editVersion = b.version ?? null;
       this.form = { cantidad: b.cantidad, vinoId: b.vinoId, etiquetaDelanteraId: b.etiquetaDelanteraId,
         etiquetaTraseraId: b.etiquetaTraseraId, fechaParaVenta: b.fechaParaVenta,
         fechaEmbotellado: b.fechaEmbotellado, tipoUvaId: b.tipoUvaId, tipoBarricaId: b.tipoBarricaId,
@@ -165,7 +168,7 @@ export class BotellaListComponent implements OnInit {
   closeForm() { this.showForm.set(false); }
 
   guardar() {
-    const obs = this.editing() ? this.api.put<Botella>(`botellas/${this.editId}`, this.form) : this.api.post<Botella>('botellas', this.form);
+    const obs = this.editing() ? this.api.put<Botella>(`botellas/${this.editId}`, this.form, this.editVersion) : this.api.post<Botella>('botellas', this.form);
     obs.subscribe({ next: () => { this.closeForm(); this.load(this.currentPage()); }, error: err => this.errorForm.set(mensajeError(err, 'No se pudo guardar')) });
   }
 

@@ -24,6 +24,7 @@ import java.util.Optional;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -140,7 +141,7 @@ class TareaServiceTest {
         var result = tareaService.ejecutar(1L);
 
         assertThat(result.estado()).isEqualTo(EstadoTarea.COMPLETADA);
-        verify(barricaService).vaciar(1L);
+        verify(barricaService).vaciar(1L, "Tarea #1");
     }
 
     @Test
@@ -158,12 +159,12 @@ class TareaServiceTest {
         when(tareaRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
         when(barricaService.findById(1L)).thenReturn(
                 new BarricaResponse(1L, "Barrica", new BigDecimal("225"), BigDecimal.ZERO,
-                        null, null, null, null, null, null, null));
+                        null, null, null, null, null, null, null, null));
 
         var result = tareaService.ejecutar(1L);
 
         assertThat(result.estado()).isEqualTo(EstadoTarea.COMPLETADA);
-        verify(barricaService).llenar(1L, new BigDecimal("225"), 5L);
+        verify(barricaService).llenar(1L, new BigDecimal("225"), 5L, "Tarea #1");
     }
 
     @Test
@@ -181,10 +182,10 @@ class TareaServiceTest {
         when(tareaRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
         when(barricaService.findById(1L)).thenReturn(
                 new BarricaResponse(1L, "Barrica", new BigDecimal("100"), BigDecimal.ZERO,
-                        null, null, null, null, null, null, null));
+                        null, null, null, null, null, null, null, null));
         // llenar throws when amount exceeds capacity
         org.mockito.Mockito.doThrow(new IllegalStateException("La cantidad a llenar (500) excede la capacidad de la barrica (100)"))
-                .when(barricaService).llenar(1L, new BigDecimal("500"), 5L);
+                .when(barricaService).llenar(1L, new BigDecimal("500"), 5L, "Tarea #1");
 
         var result = tareaService.ejecutar(1L);
 
@@ -207,7 +208,7 @@ class TareaServiceTest {
         var result = tareaService.ejecutar(1L);
 
         assertThat(result.estado()).isEqualTo(EstadoTarea.COMPLETADA);
-        verify(barricaService).limpiar(1L);
+        verify(barricaService).limpiar(1L, "Tarea #1");
     }
 
     @Test
@@ -222,7 +223,7 @@ class TareaServiceTest {
         when(tareaRepository.findById(1L)).thenReturn(Optional.of(tarea));
         when(tareaRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
         org.mockito.Mockito.doThrow(new EntityNotFoundException("Barrica no encontrada: 99"))
-                .when(barricaService).vaciar(99L);
+                .when(barricaService).vaciar(eq(99L), any());
 
         var result = tareaService.ejecutar(1L);
 
@@ -251,7 +252,7 @@ class TareaServiceTest {
         var tarea = tareaPendiente(TipoTarea.VACIADO);
         when(tareaRepository.findById(1L)).thenReturn(Optional.of(tarea));
         when(tareaRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
-        doThrow(new NullPointerException()).when(barricaService).vaciar(1L);
+        doThrow(new NullPointerException()).when(barricaService).vaciar(eq(1L), any());
 
         var result = tareaService.ejecutar(1L);
 
@@ -265,7 +266,7 @@ class TareaServiceTest {
         var tarea = tareaPendiente(TipoTarea.VACIADO);
         when(tareaRepository.findById(1L)).thenReturn(Optional.of(tarea));
         when(tareaRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
-        doThrow(new IllegalStateException("x".repeat(400))).when(barricaService).vaciar(1L);
+        doThrow(new IllegalStateException("x".repeat(400))).when(barricaService).vaciar(eq(1L), any());
 
         var result = tareaService.ejecutar(1L);
 

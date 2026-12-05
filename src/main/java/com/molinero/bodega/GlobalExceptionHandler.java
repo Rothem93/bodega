@@ -6,7 +6,9 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 
@@ -21,6 +23,23 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(BadCredentialsException.class)
     public ProblemDetail handleBadCredentials(BadCredentialsException ex) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.UNAUTHORIZED, "Credenciales inválidas");
+    }
+
+    /**
+     * Dos cambios a la vez sobre la misma ficha (dos móviles, o el scheduler y una persona), o un formulario abierto con
+     * una versión que ya no es la actual (cabecera If-Match).
+     */
+    @ExceptionHandler({ObjectOptimisticLockingFailureException.class, VersionDesfasadaException.class})
+    public ProblemDetail handleOptimisticLock(RuntimeException ex) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, ex instanceof VersionDesfasadaException
+                ? ex.getMessage()
+                : "Otra operación ha modificado estos datos a la vez; vuelve a intentarlo");
+    }
+
+    /** Errores que el código lanza con su estado ya decidido (400 por una cantidad no entera, por ejemplo). */
+    @ExceptionHandler(ResponseStatusException.class)
+    public ProblemDetail handleResponseStatus(ResponseStatusException ex) {
+        return ProblemDetail.forStatusAndDetail(ex.getStatusCode(), ex.getReason());
     }
 
     @ExceptionHandler(IllegalStateException.class)

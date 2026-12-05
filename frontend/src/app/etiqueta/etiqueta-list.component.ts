@@ -1,19 +1,20 @@
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { CommonModule } from '@angular/common';
+import { RouterLink } from '@angular/router';
 import { ApiService, Page, mensajeError } from '../shared/api.service';
 import { editarDesdeUrl } from '../shared/editar-desde-url';
 import { CatalogoOpcionesService } from '../shared/catalogo-opciones.service';
 
 interface Etiqueta {
   id: number; nombre: string; cantidad: number; umbralWarning: number | null;
-  posicion: 'DELANTERA' | 'TRASERA'; tipoEtiquetaId: number | null; codigoBarras: string | null;
+  posicion: 'DELANTERA' | 'TRASERA'; tipoEtiquetaId: number | null; codigoBarras: string | null; version: number | null;
 }
 
 @Component({
   selector: 'app-etiqueta-list',
   standalone: true,
-  imports: [FormsModule, CommonModule],
+  imports: [FormsModule, CommonModule, RouterLink],
   template: `
     <div class="card">
       <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px">
@@ -33,6 +34,7 @@ interface Etiqueta {
               <td>{{ e.umbralWarning ?? '-' }}</td>
               <td><code>{{ e.codigoBarras ?? '-' }}</code></td>
               <td>
+                <a class="btn btn-secondary btn-sm" [routerLink]="['/movimientos']" [queryParams]="{ tipo: 'ETIQUETA', entidadId: e.id }" style="margin-right:4px; text-decoration:none">Historial</a>
                 <button class="btn btn-secondary btn-sm" (click)="openForm(e)">Editar</button>
                 <button class="btn btn-danger btn-sm" (click)="eliminar(e.id)" style="margin-left:4px">Eliminar</button>
               </td>
@@ -62,7 +64,7 @@ interface Etiqueta {
               <div class="form-group"><label>Código de Barras</label><input [(ngModel)]="form.codigoBarras" name="codigoBarras"></div>
             </div>
             <div class="form-row">
-              <div class="form-group"><label>Cantidad *</label><input type="number" [(ngModel)]="form.cantidad" name="cantidad" required></div>
+              <div class="form-group"><label>Cantidad *</label><input type="number" [(ngModel)]="form.cantidad" name="cantidad" required [disabled]="editing()">@if (editing()) { <small style="color:#888">El stock se cambia con una <a [routerLink]="['/movimientos']" [queryParams]="{ tipo: 'ETIQUETA', entidadId: editId, accion: 'entrada' }" (click)="closeForm()">entrada o ajuste</a>, que queda en el historial.</small> }</div>
               <div class="form-group"><label>Umbral Warning</label><input type="number" [(ngModel)]="form.umbralWarning" name="umbralWarning"></div>
             </div>
             <div class="form-row">
@@ -104,6 +106,8 @@ export class EtiquetaListComponent implements OnInit {
   errorListado = signal<string | null>(null);
   editing = signal(false);
   editId = 0;
+  /** Versión de la ficha al abrir el formulario: el backend da 409 si otra persona u operación la cambió entretanto. */
+  editVersion: number | null = null;
   form = { nombre: '', cantidad: 0, umbralWarning: null as number | null, posicion: 'DELANTERA' as string, tipoEtiquetaId: null as number | null, codigoBarras: null as string | null };
 
   constructor(private api: ApiService) {
@@ -116,7 +120,7 @@ export class EtiquetaListComponent implements OnInit {
   }
 
   openForm(e?: Etiqueta) {
-    if (e) { this.editing.set(true); this.editId = e.id; this.form = { nombre: e.nombre, cantidad: e.cantidad, umbralWarning: e.umbralWarning, posicion: e.posicion, tipoEtiquetaId: e.tipoEtiquetaId, codigoBarras: e.codigoBarras }; }
+    if (e) { this.editing.set(true); this.editId = e.id; this.editVersion = e.version ?? null; this.form = { nombre: e.nombre, cantidad: e.cantidad, umbralWarning: e.umbralWarning, posicion: e.posicion, tipoEtiquetaId: e.tipoEtiquetaId, codigoBarras: e.codigoBarras }; }
     else { this.editing.set(false); this.form = { nombre: '', cantidad: 0, umbralWarning: null, posicion: 'DELANTERA', tipoEtiquetaId: null, codigoBarras: null }; }
     this.errorForm.set(null);
     this.showForm.set(true);
@@ -125,7 +129,7 @@ export class EtiquetaListComponent implements OnInit {
   closeForm() { this.showForm.set(false); }
 
   guardar() {
-    const obs = this.editing() ? this.api.put<Etiqueta>(`etiquetas/${this.editId}`, this.form) : this.api.post<Etiqueta>('etiquetas', this.form);
+    const obs = this.editing() ? this.api.put<Etiqueta>(`etiquetas/${this.editId}`, this.form, this.editVersion) : this.api.post<Etiqueta>('etiquetas', this.form);
     obs.subscribe({ next: () => { this.closeForm(); this.load(this.currentPage()); }, error: err => this.errorForm.set(mensajeError(err, 'No se pudo guardar')) });
   }
 

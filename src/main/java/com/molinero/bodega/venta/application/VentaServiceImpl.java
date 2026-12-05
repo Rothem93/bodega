@@ -7,6 +7,8 @@ import com.molinero.bodega.vino.VinoService;
 import com.molinero.bodega.venta.*;
 import com.molinero.bodega.venta.domain.Venta;
 import com.molinero.bodega.venta.infrastructure.persistence.VentaRepository;
+import com.molinero.bodega.movimiento.MotivoMovimiento;
+import com.molinero.bodega.movimiento.OrigenMovimiento;
 import jakarta.persistence.EntityNotFoundException;
 import jakarta.persistence.criteria.Predicate;
 import lombok.RequiredArgsConstructor;
@@ -102,22 +104,25 @@ public class VentaServiceImpl implements VentaService {
     @Override
     @Transactional
     public VentaResponse create(VentaRequest request) {
-        botellaService.decrementarCantidad(request.botellaId(), request.cantidad());
-
         var venta = new Venta();
         venta.setFecha(LocalDateTime.now());
         venta.setBotellaId(request.botellaId());
         venta.setCantidad(request.cantidad());
         venta.setPrecioUnitario(request.precioUnitario());
         venta.setObservaciones(request.observaciones());
-        return VentaResponse.from(ventaRepository.save(venta));
+        venta = ventaRepository.save(venta);
+        // Tras guardar, para que el movimiento lleve el número de venta; si no hay stock, la transacción se deshace entera.
+        botellaService.decrementarCantidad(request.botellaId(), request.cantidad(),
+                OrigenMovimiento.de(MotivoMovimiento.VENTA, "Venta #" + venta.getId()));
+        return VentaResponse.from(venta);
     }
 
     @Override
     @Transactional
     public void delete(Long id) {
         var venta = entity(id);
-        botellaService.incrementarCantidad(venta.getBotellaId(), venta.getCantidad());
+        botellaService.incrementarCantidad(venta.getBotellaId(), venta.getCantidad(),
+                OrigenMovimiento.de(MotivoMovimiento.VENTA_ANULADA, "Venta #" + venta.getId() + " borrada"));
         ventaRepository.delete(venta);
     }
 

@@ -223,12 +223,12 @@ class EmbotellarIntegrationTest {
         barricaB = barricaRepository.save(barricaB);
 
         // Un vino puede estar en varias barricas.
-        barricaService.llenar(barricaA.getId(), new BigDecimal("100"), vino.getId());
-        barricaService.llenar(barricaB.getId(), new BigDecimal("50"), vino.getId());
+        barricaService.llenar(barricaA.getId(), new BigDecimal("100"), vino.getId(), null);
+        barricaService.llenar(barricaB.getId(), new BigDecimal("50"), vino.getId(), null);
         assertThat(embotellarService.calcularOpciones(vino.getId()).barricas())
                 .extracting(o -> o.barrica().nombre()).containsExactly("A", "B");
 
-        barricaService.vaciar(barricaA.getId());
+        barricaService.vaciar(barricaA.getId(), null);
 
         assertThat(embotellarService.calcularOpciones(vino.getId()).barricas())
                 .extracting(o -> o.barrica().nombre()).containsExactly("B");

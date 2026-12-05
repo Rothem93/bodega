@@ -18,7 +18,8 @@ public record BotellaResponse(
         Long tipoCanulaId,
         Long etiquetaDelanteraId,
         Long etiquetaTraseraId,
-        String codigoBarras
+        String codigoBarras,
+        Long version
 ) {
 
     public static BotellaResponse from(Botella b) {
@@ -26,7 +27,7 @@ public record BotellaResponse(
                 b.getId(), b.getFechaEmbotellado(), b.getFechaParaVenta(), b.getCantidad(),
                 b.getVinoId(), b.getTipoUvaId(), b.getTipoBarricaId(), b.getTipoCorchoId(),
                 b.getTipoVinoId(), b.getTipoCanulaId(), b.getEtiquetaDelanteraId(), b.getEtiquetaTraseraId(),
-                b.getCodigoBarras()
+                b.getCodigoBarras(), b.getVersion()
         );
     }
 }

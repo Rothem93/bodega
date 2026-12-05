@@ -1,5 +1,10 @@
 package com.molinero.bodega.botella;
 
+import com.molinero.bodega.movimiento.MotivoMovimiento;
+import com.molinero.bodega.movimiento.MovimientoService;
+import com.molinero.bodega.movimiento.OrigenMovimiento;
+import com.molinero.bodega.movimiento.TipoStock;
+import java.math.BigDecimal;
 import com.molinero.bodega.codigobarras.CodigoBarrasService;
 import com.molinero.bodega.botella.application.BotellaServiceImpl;
 import com.molinero.bodega.botella.domain.Botella;
@@ -24,11 +29,16 @@ import static org.mockito.Mockito.when;
 @ExtendWith(MockitoExtension.class)
 class BotellaServiceTest {
 
+    private static final OrigenMovimiento ORIGEN = OrigenMovimiento.de(MotivoMovimiento.VENTA_ANULADA);
+
     @Mock
     private BotellaRepository botellaRepository;
 
     @Mock
     private CodigoBarrasService codigos;
+
+    @Mock
+    private MovimientoService movimientos;
 
     @InjectMocks
     private BotellaServiceImpl botellaService;
@@ -37,6 +47,7 @@ class BotellaServiceTest {
     void codigosLibres() {
         // El registro de códigos devuelve el código normalizado; aquí, el mismo que llega.
         lenient().when(codigos.reservar(any(), any(), any())).thenAnswer(inv -> inv.getArgument(2));
+        lenient().when(botellaRepository.saveAndFlush(any())).thenAnswer(inv -> inv.getArgument(0));
     }
 
     @Test
@@ -71,7 +82,6 @@ class BotellaServiceTest {
         botella.setCantidad(10);
         botella.setCodigoBarras("BOT-000007");
         when(botellaRepository.findById(7L)).thenReturn(Optional.of(botella));
-        when(botellaRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
 
         var result = botellaService.update(7L, new BotellaRequest(null, null, 8, 1L, null, null, null, null, null,
                 null, null, null));
@@ -86,9 +96,8 @@ class BotellaServiceTest {
         botella.setId(1L);
         botella.setCantidad(100);
         when(botellaRepository.findById(1L)).thenReturn(Optional.of(botella));
-        when(botellaRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
 
-        botellaService.decrementarCantidad(1L, 30);
+        botellaService.decrementarCantidad(1L, 30, ORIGEN);
 
         assertThat(botella.getCantidad()).isEqualTo(70);
     }
@@ -100,7 +109,7 @@ class BotellaServiceTest {
         botella.setCantidad(5);
         when(botellaRepository.findById(1L)).thenReturn(Optional.of(botella));
 
-        assertThatThrownBy(() -> botellaService.decrementarCantidad(1L, 10))
+        assertThatThrownBy(() -> botellaService.decrementarCantidad(1L, 10, ORIGEN))
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("Stock insuficiente");
     }
@@ -111,12 +120,12 @@ class BotellaServiceTest {
         botella.setId(1L);
         botella.setCantidad(50);
         when(botellaRepository.findById(1L)).thenReturn(Optional.of(botella));
-        when(botellaRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
 
-        botellaService.incrementarCantidad(1L, 20);
+        botellaService.incrementarCantidad(1L, 20, ORIGEN);
 
         assertThat(botella.getCantidad()).isEqualTo(70);
-        verify(botellaRepository).save(botella);
+        verify(botellaRepository).saveAndFlush(botella);
+        verify(movimientos).registrar(TipoStock.BOTELLA, 1L, BigDecimal.valueOf(20), BigDecimal.valueOf(70), ORIGEN);
     }
 
     @Test

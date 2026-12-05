@@ -21,6 +21,9 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.molinero.bodega.movimiento.MotivoMovimiento;
+import com.molinero.bodega.movimiento.OrigenMovimiento;
+
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDateTime;
@@ -55,12 +58,15 @@ public class EmbotellarServiceImpl implements EmbotellarService {
 
         BigDecimal litrosTotales = request.litrosPorBotellaOrDefault()
                 .multiply(BigDecimal.valueOf(request.cantidadBotellas()));
-        barricaService.decrementarCantidad(barrica.id(), litrosTotales);
+        // Todos los movimientos del embotellado llevan la misma referencia, para verlos juntos en el historial.
+        var origen = OrigenMovimiento.de(MotivoMovimiento.EMBOTELLADO,
+                "%d botellas de '%s' (barrica '%s')".formatted(request.cantidadBotellas(), vino.nombre(), barrica.nombre()));
+        barricaService.decrementarCantidad(barrica.id(), litrosTotales, origen);
 
-        corchoService.decrementarCantidad(request.corchoId(), request.cantidadBotellas());
-        canulaService.decrementarCantidad(request.canulaId(), request.cantidadBotellas());
-        etiquetaService.decrementarCantidad(request.etiquetaDelanteraId(), request.cantidadBotellas());
-        etiquetaService.decrementarCantidad(request.etiquetaTraseraId(), request.cantidadBotellas());
+        corchoService.decrementarCantidad(request.corchoId(), request.cantidadBotellas(), origen);
+        canulaService.decrementarCantidad(request.canulaId(), request.cantidadBotellas(), origen);
+        etiquetaService.decrementarCantidad(request.etiquetaDelanteraId(), request.cantidadBotellas(), origen);
+        etiquetaService.decrementarCantidad(request.etiquetaTraseraId(), request.cantidadBotellas(), origen);
 
         var botellaRequest = new BotellaRequest(
                 LocalDateTime.now(),
@@ -76,7 +82,7 @@ public class EmbotellarServiceImpl implements EmbotellarService {
                 request.etiquetaTraseraId(),
                 null
         );
-        return botellaService.create(botellaRequest);
+        return botellaService.create(botellaRequest, origen);
     }
 
     @Override

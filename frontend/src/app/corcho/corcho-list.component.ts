@@ -1,19 +1,20 @@
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { CommonModule } from '@angular/common';
+import { RouterLink } from '@angular/router';
 import { ApiService, Page, mensajeError } from '../shared/api.service';
 import { editarDesdeUrl } from '../shared/editar-desde-url';
 import { CatalogoOpcionesService } from '../shared/catalogo-opciones.service';
 
 interface Corcho {
   id: number; nombre: string; cantidad: number; umbralWarning: number | null;
-  tipoCorchoId: number | null; codigoBarras: string | null;
+  tipoCorchoId: number | null; codigoBarras: string | null; version: number | null;
 }
 
 @Component({
   selector: 'app-corcho-list',
   standalone: true,
-  imports: [FormsModule, CommonModule],
+  imports: [FormsModule, CommonModule, RouterLink],
   template: `
     <div class="card">
       <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px">
@@ -32,6 +33,7 @@ interface Corcho {
               <td>{{ c.umbralWarning ?? '-' }}</td>
               <td><code>{{ c.codigoBarras ?? '-' }}</code></td>
               <td>
+                <a class="btn btn-secondary btn-sm" [routerLink]="['/movimientos']" [queryParams]="{ tipo: 'CORCHO', entidadId: c.id }" style="margin-right:4px; text-decoration:none">Historial</a>
                 <button class="btn btn-secondary btn-sm" (click)="openForm(c)">Editar</button>
                 <button class="btn btn-danger btn-sm" (click)="eliminar(c.id)" style="margin-left:4px">Eliminar</button>
               </td>
@@ -61,7 +63,7 @@ interface Corcho {
               <div class="form-group"><label>Código de Barras</label><input [(ngModel)]="form.codigoBarras" name="codigoBarras"></div>
             </div>
             <div class="form-row">
-              <div class="form-group"><label>Cantidad *</label><input type="number" [(ngModel)]="form.cantidad" name="cantidad" required></div>
+              <div class="form-group"><label>Cantidad *</label><input type="number" [(ngModel)]="form.cantidad" name="cantidad" required [disabled]="editing()">@if (editing()) { <small style="color:#888">El stock se cambia con una <a [routerLink]="['/movimientos']" [queryParams]="{ tipo: 'CORCHO', entidadId: editId, accion: 'entrada' }" (click)="closeForm()">entrada o ajuste</a>, que queda en el historial.</small> }</div>
               <div class="form-group"><label>Umbral Warning</label><input type="number" [(ngModel)]="form.umbralWarning" name="umbralWarning"></div>
             </div>
             <div class="form-group"><label>Tipo</label>
@@ -94,6 +96,8 @@ export class CorchoListComponent implements OnInit {
   errorListado = signal<string | null>(null);
   editing = signal(false);
   editId = 0;
+  /** Versión de la ficha al abrir el formulario: el backend da 409 si otra persona u operación la cambió entretanto. */
+  editVersion: number | null = null;
   form = { nombre: '', cantidad: 0, umbralWarning: null as number | null, tipoCorchoId: null as number | null, codigoBarras: null as string | null };
 
   constructor(private api: ApiService) {
@@ -106,7 +110,7 @@ export class CorchoListComponent implements OnInit {
   }
 
   openForm(c?: Corcho) {
-    if (c) { this.editing.set(true); this.editId = c.id; this.form = { nombre: c.nombre, cantidad: c.cantidad, umbralWarning: c.umbralWarning, tipoCorchoId: c.tipoCorchoId, codigoBarras: c.codigoBarras }; }
+    if (c) { this.editing.set(true); this.editId = c.id; this.editVersion = c.version ?? null; this.form = { nombre: c.nombre, cantidad: c.cantidad, umbralWarning: c.umbralWarning, tipoCorchoId: c.tipoCorchoId, codigoBarras: c.codigoBarras }; }
     else { this.editing.set(false); this.form = { nombre: '', cantidad: 0, umbralWarning: null, tipoCorchoId: null, codigoBarras: null }; }
     this.errorForm.set(null);
     this.showForm.set(true);
@@ -115,7 +119,7 @@ export class CorchoListComponent implements OnInit {
   closeForm() { this.showForm.set(false); }
 
   guardar() {
-    const obs = this.editing() ? this.api.put<Corcho>(`corchos/${this.editId}`, this.form) : this.api.post<Corcho>('corchos', this.form);
+    const obs = this.editing() ? this.api.put<Corcho>(`corchos/${this.editId}`, this.form, this.editVersion) : this.api.post<Corcho>('corchos', this.form);
     obs.subscribe({ next: () => { this.closeForm(); this.load(this.currentPage()); }, error: err => this.errorForm.set(mensajeError(err, 'No se pudo guardar')) });
   }
 

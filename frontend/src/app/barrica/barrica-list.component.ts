@@ -1,6 +1,7 @@
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { CommonModule } from '@angular/common';
+import { RouterLink } from '@angular/router';
 import { ApiService, Page, mensajeError } from '../shared/api.service';
 import { editarDesdeUrl } from '../shared/editar-desde-url';
 import { CatalogoOpcionesService } from '../shared/catalogo-opciones.service';
@@ -9,10 +10,10 @@ interface Barrica {
   id: number; nombre: string; capacidad: number; cantidad: number;
   fechaLlenado: string | null; fechaVaciado: string | null;
   graduacion: number | null; umbralWarning: number | null;
-  tipoBarricaId: number | null; vinoId: number | null; codigoBarras: string | null;
+  tipoBarricaId: number | null; vinoId: number | null; codigoBarras: string | null; version: number | null;
 }
 interface Vino { id: number; nombre: string; }
-type BarricaForm = Omit<Barrica, 'id'>;
+type BarricaForm = Omit<Barrica, 'id' | 'version'>;
 
 const FORM_VACIO: BarricaForm = {
   nombre: '', capacidad: 0, cantidad: 0, fechaLlenado: null, fechaVaciado: null,
@@ -22,7 +23,7 @@ const FORM_VACIO: BarricaForm = {
 @Component({
   selector: 'app-barrica-list',
   standalone: true,
-  imports: [FormsModule, CommonModule],
+  imports: [FormsModule, CommonModule, RouterLink],
   template: `
     <div class="card">
       <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px">
@@ -51,6 +52,7 @@ const FORM_VACIO: BarricaForm = {
               <td>{{ b.graduacion ?? '-' }}</td>
               <td><code>{{ b.codigoBarras ?? '-' }}</code></td>
               <td>
+                <a class="btn btn-secondary btn-sm" [routerLink]="['/movimientos']" [queryParams]="{ tipo: 'BARRICA', entidadId: b.id }" style="margin-right:4px; text-decoration:none">Historial</a>
                 <button class="btn btn-secondary btn-sm" (click)="openForm(b)">Editar</button>
                 <button class="btn btn-danger btn-sm" (click)="eliminar(b.id)" style="margin-left:4px">Eliminar</button>
               </td>
@@ -93,7 +95,7 @@ const FORM_VACIO: BarricaForm = {
               </div>
               <div class="form-group">
                 <label>Cantidad (L) *</label>
-                <input type="number" [(ngModel)]="form.cantidad" name="cantidad" required>
+                <input type="number" [(ngModel)]="form.cantidad" name="cantidad" required [disabled]="editing()">@if (editing()) { <small style="color:#888">El stock se cambia con una <a [routerLink]="['/movimientos']" [queryParams]="{ tipo: 'BARRICA', entidadId: editId, accion: 'ajuste' }" (click)="closeForm()">tarea o un ajuste</a>, que queda en el historial.</small> }
               </div>
             </div>
             <div class="form-group"><label>Tipo</label>
@@ -144,6 +146,8 @@ export class BarricaListComponent implements OnInit {
   errorListado = signal<string | null>(null);
   editing = signal(false);
   editId = 0;
+  /** Versión de la ficha al abrir el formulario: el backend da 409 si otra persona u operación la cambió entretanto. */
+  editVersion: number | null = null;
   form: BarricaForm = { ...FORM_VACIO };
   vinos = signal<Vino[]>([]);
 
@@ -170,7 +174,7 @@ export class BarricaListComponent implements OnInit {
 
   openForm(b?: Barrica) {
     // Al editar se conservan las fechas de llenado y vaciado; antes se enviaban a null y se perdían.
-    if (b) { const { id, ...datos } = b; this.editing.set(true); this.editId = id; this.form = { ...datos }; }
+    if (b) { const { id, version, ...datos } = b; this.editing.set(true); this.editId = id; this.editVersion = version ?? null; this.form = { ...datos }; }
     else { this.editing.set(false); this.form = { ...FORM_VACIO }; }
     this.errorForm.set(null);
     this.showForm.set(true);
@@ -180,7 +184,7 @@ export class BarricaListComponent implements OnInit {
 
   guardar() {
     const obs = this.editing()
-      ? this.api.put<Barrica>(`barricas/${this.editId}`, this.form)
+      ? this.api.put<Barrica>(`barricas/${this.editId}`, this.form, this.editVersion)
       : this.api.post<Barrica>('barricas', this.form);
     obs.subscribe({
       next: () => { this.closeForm(); this.load(this.currentPage()); },

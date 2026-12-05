@@ -18,6 +18,7 @@ import { AuthService } from '../auth/auth.service';
         <a routerLink="/embotellar" routerLinkActive="active" (click)="menuOpen.set(false)">Embotellar</a>
         <a routerLink="/ventas" routerLinkActive="active" (click)="menuOpen.set(false)">Ventas</a>
         <a routerLink="/tareas" routerLinkActive="active" (click)="menuOpen.set(false)">Tareas</a>
+        <a routerLink="/movimientos" routerLinkActive="active" (click)="menuOpen.set(false)">Movimientos</a>
         <a routerLink="/barricas" routerLinkActive="active" (click)="menuOpen.set(false)">Barricas</a>
         <a routerLink="/botellas" routerLinkActive="active" (click)="menuOpen.set(false)">Botellas</a>
         <a routerLink="/vinos" routerLinkActive="active" (click)="menuOpen.set(false)">Vinos</a>

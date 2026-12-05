@@ -1,19 +1,20 @@
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { CommonModule } from '@angular/common';
+import { RouterLink } from '@angular/router';
 import { ApiService, Page, mensajeError } from '../shared/api.service';
 import { editarDesdeUrl } from '../shared/editar-desde-url';
 import { CatalogoOpcionesService } from '../shared/catalogo-opciones.service';
 
 interface ProductoEnologico {
   id: number; nombre: string; cantidad: number; fechaCaducidad: string | null;
-  umbralWarning: number | null; tipoProductoEnologicoId: number | null; codigoBarras: string | null;
+  umbralWarning: number | null; tipoProductoEnologicoId: number | null; codigoBarras: string | null; version: number | null;
 }
 
 @Component({
   selector: 'app-producto-enologico-list',
   standalone: true,
-  imports: [FormsModule, CommonModule],
+  imports: [FormsModule, CommonModule, RouterLink],
   template: `
     <div class="card">
       <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px">
@@ -35,6 +36,7 @@ interface ProductoEnologico {
               <td>{{ p.umbralWarning ?? '-' }}</td>
               <td><code>{{ p.codigoBarras ?? '-' }}</code></td>
               <td>
+                <a class="btn btn-secondary btn-sm" [routerLink]="['/movimientos']" [queryParams]="{ tipo: 'PRODUCTO_ENOLOGICO', entidadId: p.id }" style="margin-right:4px; text-decoration:none">Historial</a>
                 <button class="btn btn-secondary btn-sm" (click)="openForm(p)">Editar</button>
                 <button class="btn btn-danger btn-sm" (click)="eliminar(p.id)" style="margin-left:4px">Eliminar</button>
               </td>
@@ -64,7 +66,7 @@ interface ProductoEnologico {
               <div class="form-group"><label>Código de Barras</label><input [(ngModel)]="form.codigoBarras" name="codigoBarras"></div>
             </div>
             <div class="form-row">
-              <div class="form-group"><label>Cantidad *</label><input type="number" [(ngModel)]="form.cantidad" name="cantidad" required></div>
+              <div class="form-group"><label>Cantidad *</label><input type="number" [(ngModel)]="form.cantidad" name="cantidad" required [disabled]="editing()">@if (editing()) { <small style="color:#888">El stock se cambia con una <a [routerLink]="['/movimientos']" [queryParams]="{ tipo: 'PRODUCTO_ENOLOGICO', entidadId: editId, accion: 'entrada' }" (click)="closeForm()">entrada o ajuste</a>, que queda en el historial.</small> }</div>
               <div class="form-group"><label>Umbral Warning</label><input type="number" [(ngModel)]="form.umbralWarning" name="umbralWarning"></div>
             </div>
             <div class="form-row">
@@ -100,6 +102,8 @@ export class ProductoEnologicoListComponent implements OnInit {
   errorListado = signal<string | null>(null);
   editing = signal(false);
   editId = 0;
+  /** Versión de la ficha al abrir el formulario: el backend da 409 si otra persona u operación la cambió entretanto. */
+  editVersion: number | null = null;
   form = { nombre: '', cantidad: 0, fechaCaducidad: null as string | null, umbralWarning: null as number | null, tipoProductoEnologicoId: null as number | null, codigoBarras: null as string | null };
 
   constructor(private api: ApiService) {
@@ -112,7 +116,7 @@ export class ProductoEnologicoListComponent implements OnInit {
   }
 
   openForm(p?: ProductoEnologico) {
-    if (p) { this.editing.set(true); this.editId = p.id; this.form = { nombre: p.nombre, cantidad: p.cantidad, fechaCaducidad: p.fechaCaducidad, umbralWarning: p.umbralWarning, tipoProductoEnologicoId: p.tipoProductoEnologicoId, codigoBarras: p.codigoBarras }; }
+    if (p) { this.editing.set(true); this.editId = p.id; this.editVersion = p.version ?? null; this.form = { nombre: p.nombre, cantidad: p.cantidad, fechaCaducidad: p.fechaCaducidad, umbralWarning: p.umbralWarning, tipoProductoEnologicoId: p.tipoProductoEnologicoId, codigoBarras: p.codigoBarras }; }
     else { this.editing.set(false); this.form = { nombre: '', cantidad: 0, fechaCaducidad: null, umbralWarning: null, tipoProductoEnologicoId: null, codigoBarras: null }; }
     this.errorForm.set(null);
     this.showForm.set(true);
@@ -121,7 +125,7 @@ export class ProductoEnologicoListComponent implements OnInit {
   closeForm() { this.showForm.set(false); }
 
   guardar() {
-    const obs = this.editing() ? this.api.put<ProductoEnologico>(`productos-enologicos/${this.editId}`, this.form) : this.api.post<ProductoEnologico>('productos-enologicos', this.form);
+    const obs = this.editing() ? this.api.put<ProductoEnologico>(`productos-enologicos/${this.editId}`, this.form, this.editVersion) : this.api.post<ProductoEnologico>('productos-enologicos', this.form);
     obs.subscribe({ next: () => { this.closeForm(); this.load(this.currentPage()); }, error: err => this.errorForm.set(mensajeError(err, 'No se pudo guardar')) });
   }
 

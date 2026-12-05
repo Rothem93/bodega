@@ -29,4 +29,7 @@ public class MaterialAuxiliar {
 
     @Column(name = "codigo_barras", unique = true)
     private String codigoBarras;
+
+    /** Bloqueo optimista: dos cambios a la vez sobre la misma ficha dan 409 en lugar de pisarse. */
+    @Version private Long version;
 }

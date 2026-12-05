@@ -1,5 +1,5 @@
 import { Injectable } from '@angular/core';
-import { HttpClient, HttpParams } from '@angular/common/http';
+import { HttpClient, HttpHeaders, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from '../../environments/environment';
 
@@ -47,8 +47,13 @@ export class ApiService {
     return this.http.post<T>(`${BASE}/${path}`, body);
   }
 
-  put<T>(path: string, body: unknown): Observable<T> {
-    return this.http.put<T>(`${BASE}/${path}`, body);
+  /**
+   * {@code version}: la que tenía la ficha al abrir el formulario. Va en la cabecera If-Match y el backend responde 409
+   * si otra persona u operación la ha cambiado desde entonces, en lugar de pisar sus cambios.
+   */
+  put<T>(path: string, body: unknown, version?: number | null): Observable<T> {
+    const headers = version != null ? new HttpHeaders({ 'If-Match': String(version) }) : undefined;
+    return this.http.put<T>(`${BASE}/${path}`, body, { headers });
   }
 
   delete(path: string): Observable<void> {

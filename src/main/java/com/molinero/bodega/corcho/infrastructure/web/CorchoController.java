@@ -17,7 +17,8 @@ public class CorchoController {
     @GetMapping("/{id}") public CorchoResponse findById(@PathVariable Long id) { return corchoService.findById(id); }
     @GetMapping("/codigo-barras/{cb}") public CorchoResponse findByCodigoBarras(@PathVariable String cb) { return corchoService.findByCodigoBarras(cb); }
     @PostMapping @ResponseStatus(HttpStatus.CREATED) public CorchoResponse create(@Valid @RequestBody CorchoRequest r) { return corchoService.create(r); }
-    @PutMapping("/{id}") public CorchoResponse update(@PathVariable Long id, @Valid @RequestBody CorchoRequest r) { return corchoService.update(id, r); }
+    @PutMapping("/{id}") public CorchoResponse update(@PathVariable Long id, @Valid @RequestBody CorchoRequest r,
+            @RequestHeader(value = "If-Match", required = false) Long version) { return corchoService.update(id, r, version); }
     @DeleteMapping("/{id}") @ResponseStatus(HttpStatus.NO_CONTENT) public void delete(@PathVariable Long id) { corchoService.delete(id); }
     @GetMapping("/warnings") public List<CorchoResponse> findBajoUmbral() { return corchoService.findBajoUmbral(); }
 }

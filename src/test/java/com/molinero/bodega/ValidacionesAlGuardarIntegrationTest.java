@@ -15,6 +15,8 @@ import com.molinero.bodega.etiqueta.EtiquetaService;
 import com.molinero.bodega.etiqueta.PosicionEtiqueta;
 import com.molinero.bodega.lote.LoteRequest;
 import com.molinero.bodega.lote.LoteService;
+import com.molinero.bodega.movimiento.MotivoMovimiento;
+import com.molinero.bodega.movimiento.OrigenMovimiento;
 import com.molinero.bodega.tarea.TareaRequest;
 import com.molinero.bodega.tarea.TareaService;
 import com.molinero.bodega.tarea.TipoTarea;
@@ -38,6 +40,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 class ValidacionesAlGuardarIntegrationTest {
 
     private static final LocalDateTime MANANA = LocalDateTime.now().plusDays(1);
+    private static final OrigenMovimiento AJUSTE = OrigenMovimiento.de(MotivoMovimiento.AJUSTE);
 
     @Autowired private BarricaService barricaService;
     @Autowired private VinoService vinoService;
@@ -73,9 +76,9 @@ class ValidacionesAlGuardarIntegrationTest {
         var botella = botellaService.create(botella(null)).id();
         var barrica = barricaService.create(barrica(new BigDecimal("100"))).id();
 
-        assertThatThrownBy(() -> corchoService.decrementarCantidad(corcho, -5)).isInstanceOf(IllegalArgumentException.class);
-        assertThatThrownBy(() -> botellaService.incrementarCantidad(botella, 0)).isInstanceOf(IllegalArgumentException.class);
-        assertThatThrownBy(() -> barricaService.decrementarCantidad(barrica, new BigDecimal("-1")))
+        assertThatThrownBy(() -> corchoService.decrementarCantidad(corcho, -5, AJUSTE)).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> botellaService.incrementarCantidad(botella, 0, AJUSTE)).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> barricaService.decrementarCantidad(barrica, new BigDecimal("-1"), AJUSTE))
                 .isInstanceOf(IllegalArgumentException.class);
         assertThat(corchoService.findById(corcho).cantidad()).isEqualTo(10);
     }

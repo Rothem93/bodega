@@ -16,7 +16,8 @@ public class CanulaController {
     @GetMapping("/{id}") public CanulaResponse findById(@PathVariable Long id) { return canulaService.findById(id); }
     @GetMapping("/codigo-barras/{cb}") public CanulaResponse findByCodigoBarras(@PathVariable String cb) { return canulaService.findByCodigoBarras(cb); }
     @PostMapping @ResponseStatus(HttpStatus.CREATED) public CanulaResponse create(@Valid @RequestBody CanulaRequest r) { return canulaService.create(r); }
-    @PutMapping("/{id}") public CanulaResponse update(@PathVariable Long id, @Valid @RequestBody CanulaRequest r) { return canulaService.update(id, r); }
+    @PutMapping("/{id}") public CanulaResponse update(@PathVariable Long id, @Valid @RequestBody CanulaRequest r,
+            @RequestHeader(value = "If-Match", required = false) Long version) { return canulaService.update(id, r, version); }
     @DeleteMapping("/{id}") @ResponseStatus(HttpStatus.NO_CONTENT) public void delete(@PathVariable Long id) { canulaService.delete(id); }
     @GetMapping("/warnings") public List<CanulaResponse> findBajoUmbral() { return canulaService.findBajoUmbral(); }
 }

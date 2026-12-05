@@ -20,10 +20,10 @@ Sin esto la app solo funciona en el emulador. A1–A6 hechos: ver `docs/desplieg
 
 | # | Mejora | Por qué | Tamaño |
 |---|--------|---------|--------|
-| B1 | Historial de movimientos de stock: cada entrada o salida queda registrada con motivo (embotellado, venta, ajuste, recepción), cantidad, fecha y origen | Hoy la cantidad se sobrescribe y no se puede saber por qué cambió | L |
-| B2 | Pantalla de "entrada de mercancía" y "ajuste de inventario" en lugar de editar la cantidad en la ficha | Que todo cambio de stock pase por B1 | M |
-| B3 | Bloqueo optimista (`@Version`) en las entidades con stock | Dos móviles, o el scheduler y una persona, editando a la vez pisan los cambios sin aviso | M |
-| B4 | Auditoría básica: creado y modificado (fecha y usuario) | Saber quién tocó qué; prepara la fase C | S |
+| B1 | HECHO. Historial de movimientos de stock: cada entrada o salida queda registrada con motivo (embotellado, venta, ajuste, recepción), cantidad, fecha y origen | Hoy la cantidad se sobrescribe y no se puede saber por qué cambió | L |
+| B2 | HECHO. Pantalla de "entrada de mercancía" y "ajuste de inventario" en lugar de editar la cantidad en la ficha | Que todo cambio de stock pase por B1 | M |
+| B3 | HECHO. Bloqueo optimista (`@Version`) en las entidades con stock | Dos móviles, o el scheduler y una persona, editando a la vez pisan los cambios sin aviso | M |
+| B4 | PENDIENTE (el historial de movimientos ya dice quién cambió el stock). Auditoría básica: creado y modificado (fecha y usuario) | Saber quién tocó qué; prepara la fase C | S |
 
 ## Fase C — Usuarios y seguridad (prioridad media)
 

@@ -1,5 +1,6 @@
 package com.molinero.bodega.barrica;
 
+import com.molinero.bodega.movimiento.OrigenMovimiento;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 
@@ -16,7 +17,12 @@ public interface BarricaService {
 
     BarricaResponse create(BarricaRequest request);
 
-    BarricaResponse update(Long id, BarricaRequest request);
+    /** {@code version}: la que tenía la ficha al abrir el formulario (cabecera If-Match); 409 si ya no es la actual. */
+    BarricaResponse update(Long id, BarricaRequest request, Long version);
+
+    default BarricaResponse update(Long id, BarricaRequest request) {
+        return update(id, request, null);
+    }
 
     void delete(Long id);
 
@@ -25,12 +31,18 @@ public interface BarricaService {
     /** Barricas que contienen ahora el vino. */
     List<BarricaResponse> findByVinoId(Long vinoId);
 
-    void decrementarCantidad(Long id, BigDecimal litros);
+    /** Resta litros y apunta el movimiento; 409 si no hay bastantes. */
+    void decrementarCantidad(Long id, BigDecimal litros, OrigenMovimiento origen);
 
-    void vaciar(Long id);
+    /** Fija los litros (recuento, merma) y apunta la diferencia; 409 si supera la capacidad. */
+    void fijarCantidad(Long id, BigDecimal litros, OrigenMovimiento origen);
+
+    /** Deja la barrica sin vino; los litros que tuviera salen como movimiento VACIADO. */
+    void vaciar(Long id, String referencia);
 
     /** Llena la barrica con {@code cantidad} litros del vino indicado; si contiene otro vino, hay que vaciarla antes. */
-    void llenar(Long id, BigDecimal cantidad, Long vinoId);
+    void llenar(Long id, BigDecimal cantidad, Long vinoId, String referencia);
 
-    void limpiar(Long id);
+    /** Vacía y limpia la barrica; los litros que tuviera salen como movimiento LIMPIEZA. */
+    void limpiar(Long id, String referencia);
 }

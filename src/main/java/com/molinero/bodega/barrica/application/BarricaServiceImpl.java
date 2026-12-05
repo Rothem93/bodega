@@ -12,6 +12,11 @@ import com.molinero.bodega.barrica.infrastructure.persistence.BarricaRepository;
 import com.molinero.bodega.vino.VinoService;
 import com.molinero.bodega.uso.Referenciable;
 import com.molinero.bodega.uso.UsosService;
+import com.molinero.bodega.VersionDesfasadaException;
+import com.molinero.bodega.movimiento.MotivoMovimiento;
+import com.molinero.bodega.movimiento.MovimientoService;
+import com.molinero.bodega.movimiento.OrigenMovimiento;
+import com.molinero.bodega.movimiento.TipoStock;
 import jakarta.persistence.EntityNotFoundException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
@@ -32,6 +37,7 @@ public class BarricaServiceImpl implements BarricaService {
     private final CatalogoService catalogo;
     private final UsosService usos;
     private final VinoService vinoService;
+    private final MovimientoService movimientos;
 
     @Override
     public Page<BarricaResponse> findAll(Pageable pageable) {
@@ -54,15 +60,21 @@ public class BarricaServiceImpl implements BarricaService {
     public BarricaResponse create(BarricaRequest request) {
         var barrica = new Barrica();
         mapFromRequest(barrica, request);
-        return BarricaResponse.from(registrar(barricaRepository.save(barrica)));
+        var guardada = registrar(barricaRepository.save(barrica));
+        apuntar(guardada, BigDecimal.ZERO, OrigenMovimiento.de(MotivoMovimiento.ALTA));
+        return BarricaResponse.from(guardada);
     }
 
     @Override
     @Transactional
-    public BarricaResponse update(Long id, BarricaRequest request) {
+    public BarricaResponse update(Long id, BarricaRequest request, Long version) {
         var barrica = findEntityById(id);
+        VersionDesfasadaException.comprobar(version, barrica.getVersion(), "La barrica '%s'".formatted(barrica.getNombre()));
+        var anterior = barrica.getCantidad();
         mapFromRequest(barrica, request);
-        return BarricaResponse.from(registrar(barricaRepository.save(barrica)));
+        var guardada = registrar(barricaRepository.saveAndFlush(barrica));
+        apuntar(guardada, anterior, OrigenMovimiento.de(MotivoMovimiento.EDICION));
+        return BarricaResponse.from(guardada);
     }
 
     @Override
@@ -85,7 +97,7 @@ public class BarricaServiceImpl implements BarricaService {
 
     @Override
     @Transactional
-    public void decrementarCantidad(Long id, BigDecimal litros) {
+    public void decrementarCantidad(Long id, BigDecimal litros, OrigenMovimiento origen) {
         // Un valor negativo sumaría stock en vez de restarlo; las peticiones ya lo validan, esto protege las llamadas internas.
         if (litros.signum() <= 0) throw new IllegalArgumentException("La cantidad debe ser positiva: " + litros);
         var barrica = findEntityById(id);
@@ -95,23 +107,37 @@ public class BarricaServiceImpl implements BarricaService {
                     "La barrica '%s' no tiene suficiente cantidad (disponible: %s, solicitado: %s)"
                             .formatted(barrica.getNombre(), barrica.getCantidad(), litros));
         }
-        barrica.setCantidad(nuevaCantidad);
-        barricaRepository.save(barrica);
+        cambiar(barrica, nuevaCantidad, origen);
     }
 
     @Override
     @Transactional
-    public void vaciar(Long id) {
+    public void fijarCantidad(Long id, BigDecimal litros, OrigenMovimiento origen) {
+        if (litros.signum() < 0) throw new IllegalArgumentException("La cantidad no puede ser negativa: " + litros);
         var barrica = findEntityById(id);
-        barrica.setCantidad(BigDecimal.ZERO);
+        if (litros.compareTo(barrica.getCapacidad()) > 0) {
+            throw new IllegalStateException("La cantidad (%s) excede la capacidad de la barrica (%s)"
+                    .formatted(litros.stripTrailingZeros().toPlainString(), barrica.getCapacidad().stripTrailingZeros().toPlainString()));
+        }
+        if (litros.signum() > 0 && barrica.getVinoId() == null) {
+            throw new IllegalStateException("La barrica '%s' no tiene vino: para meter vino usa una tarea de llenado"
+                    .formatted(barrica.getNombre()));
+        }
+        cambiar(barrica, litros, origen);
+    }
+
+    @Override
+    @Transactional
+    public void vaciar(Long id, String referencia) {
+        var barrica = findEntityById(id);
         barrica.setFechaVaciado(LocalDateTime.now());
         barrica.setVinoId(null);
-        barricaRepository.save(barrica);
+        cambiar(barrica, BigDecimal.ZERO, OrigenMovimiento.de(MotivoMovimiento.VACIADO, referencia));
     }
 
     @Override
     @Transactional
-    public void llenar(Long id, BigDecimal cantidad, Long vinoId) {
+    public void llenar(Long id, BigDecimal cantidad, Long vinoId, String referencia) {
         var barrica = findEntityById(id);
         var vino = vinoService.findById(vinoId); // EntityNotFoundException (404) si no existe
         // Rellenar con el mismo vino se permite; mezclar dos vinos no.
@@ -125,21 +151,31 @@ public class BarricaServiceImpl implements BarricaService {
                     "La cantidad a llenar (%s) excede la capacidad de la barrica (%s)"
                             .formatted(cantidad, barrica.getCapacidad()));
         }
-        barrica.setCantidad(cantidad);
         barrica.setFechaLlenado(LocalDateTime.now());
         barrica.setVinoId(vinoId);
-        barricaRepository.save(barrica);
+        cambiar(barrica, cantidad, OrigenMovimiento.de(MotivoMovimiento.LLENADO, referencia));
     }
 
     @Override
     @Transactional
-    public void limpiar(Long id) {
+    public void limpiar(Long id, String referencia) {
         var barrica = findEntityById(id);
-        barrica.setCantidad(BigDecimal.ZERO);
         barrica.setFechaVaciado(LocalDateTime.now());
         barrica.setGraduacion(null);
         barrica.setVinoId(null);
-        barricaRepository.save(barrica);
+        cambiar(barrica, BigDecimal.ZERO, OrigenMovimiento.de(MotivoMovimiento.LIMPIEZA, referencia));
+    }
+
+    /** Cambia los litros, guarda (falla con 409 si otra operación la cambió a la vez) y apunta el movimiento. */
+    private void cambiar(Barrica barrica, BigDecimal nueva, OrigenMovimiento origen) {
+        var anterior = barrica.getCantidad();
+        barrica.setCantidad(nueva);
+        apuntar(barricaRepository.saveAndFlush(barrica), anterior, origen);
+    }
+
+    private void apuntar(Barrica barrica, BigDecimal anterior, OrigenMovimiento origen) {
+        movimientos.registrar(TipoStock.BARRICA, barrica.getId(), barrica.getCantidad().subtract(anterior),
+                barrica.getCantidad(), origen);
     }
 
     private Barrica findEntityById(Long id) {

@@ -39,8 +39,9 @@ public class BotellaController {
     }
 
     @PutMapping("/{id}")
-    public BotellaResponse update(@PathVariable Long id, @Valid @RequestBody BotellaRequest request) {
-        return botellaService.update(id, request);
+    public BotellaResponse update(@PathVariable Long id, @Valid @RequestBody BotellaRequest request,
+                                  @RequestHeader(value = "If-Match", required = false) Long version) {
+        return botellaService.update(id, request, version);
     }
 
     @DeleteMapping("/{id}")

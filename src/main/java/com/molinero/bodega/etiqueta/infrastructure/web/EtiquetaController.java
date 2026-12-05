@@ -16,7 +16,8 @@ public class EtiquetaController {
     @GetMapping("/{id}") public EtiquetaResponse findById(@PathVariable Long id) { return etiquetaService.findById(id); }
     @GetMapping("/codigo-barras/{cb}") public EtiquetaResponse findByCodigoBarras(@PathVariable String cb) { return etiquetaService.findByCodigoBarras(cb); }
     @PostMapping @ResponseStatus(HttpStatus.CREATED) public EtiquetaResponse create(@Valid @RequestBody EtiquetaRequest r) { return etiquetaService.create(r); }
-    @PutMapping("/{id}") public EtiquetaResponse update(@PathVariable Long id, @Valid @RequestBody EtiquetaRequest r) { return etiquetaService.update(id, r); }
+    @PutMapping("/{id}") public EtiquetaResponse update(@PathVariable Long id, @Valid @RequestBody EtiquetaRequest r,
+            @RequestHeader(value = "If-Match", required = false) Long version) { return etiquetaService.update(id, r, version); }
     @DeleteMapping("/{id}") @ResponseStatus(HttpStatus.NO_CONTENT) public void delete(@PathVariable Long id) { etiquetaService.delete(id); }
     @GetMapping("/warnings") public List<EtiquetaResponse> findBajoUmbral() { return etiquetaService.findBajoUmbral(); }
 }

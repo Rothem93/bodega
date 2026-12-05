@@ -1,19 +1,20 @@
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { CommonModule } from '@angular/common';
+import { RouterLink } from '@angular/router';
 import { ApiService, Page, mensajeError } from '../shared/api.service';
 import { editarDesdeUrl } from '../shared/editar-desde-url';
 import { CatalogoOpcionesService } from '../shared/catalogo-opciones.service';
 
 interface MaterialAuxiliar {
   id: number; nombre: string; cantidad: number; umbralWarning: number | null;
-  tipoMaterialAuxiliarId: number | null; codigoBarras: string | null;
+  tipoMaterialAuxiliarId: number | null; codigoBarras: string | null; version: number | null;
 }
 
 @Component({
   selector: 'app-material-auxiliar-list',
   standalone: true,
-  imports: [FormsModule, CommonModule],
+  imports: [FormsModule, CommonModule, RouterLink],
   template: `
     <div class="card">
       <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px">
@@ -32,6 +33,7 @@ interface MaterialAuxiliar {
               <td>{{ m.umbralWarning ?? '-' }}</td>
               <td><code>{{ m.codigoBarras ?? '-' }}</code></td>
               <td>
+                <a class="btn btn-secondary btn-sm" [routerLink]="['/movimientos']" [queryParams]="{ tipo: 'MATERIAL_AUXILIAR', entidadId: m.id }" style="margin-right:4px; text-decoration:none">Historial</a>
                 <button class="btn btn-secondary btn-sm" (click)="openForm(m)">Editar</button>
                 <button class="btn btn-danger btn-sm" (click)="eliminar(m.id)" style="margin-left:4px">Eliminar</button>
               </td>
@@ -61,7 +63,7 @@ interface MaterialAuxiliar {
               <div class="form-group"><label>Código de Barras</label><input [(ngModel)]="form.codigoBarras" name="codigoBarras"></div>
             </div>
             <div class="form-row">
-              <div class="form-group"><label>Cantidad *</label><input type="number" [(ngModel)]="form.cantidad" name="cantidad" required></div>
+              <div class="form-group"><label>Cantidad *</label><input type="number" [(ngModel)]="form.cantidad" name="cantidad" required [disabled]="editing()">@if (editing()) { <small style="color:#888">El stock se cambia con una <a [routerLink]="['/movimientos']" [queryParams]="{ tipo: 'MATERIAL_AUXILIAR', entidadId: editId, accion: 'entrada' }" (click)="closeForm()">entrada o ajuste</a>, que queda en el historial.</small> }</div>
               <div class="form-group"><label>Umbral Warning</label><input type="number" [(ngModel)]="form.umbralWarning" name="umbralWarning"></div>
             </div>
             <div class="form-group"><label>Tipo</label>
@@ -94,6 +96,8 @@ export class MaterialAuxiliarListComponent implements OnInit {
   errorListado = signal<string | null>(null);
   editing = signal(false);
   editId = 0;
+  /** Versión de la ficha al abrir el formulario: el backend da 409 si otra persona u operación la cambió entretanto. */
+  editVersion: number | null = null;
   form = { nombre: '', cantidad: 0, umbralWarning: null as number | null, tipoMaterialAuxiliarId: null as number | null, codigoBarras: null as string | null };
 
   constructor(private api: ApiService) {
@@ -106,7 +110,7 @@ export class MaterialAuxiliarListComponent implements OnInit {
   }
 
   openForm(m?: MaterialAuxiliar) {
-    if (m) { this.editing.set(true); this.editId = m.id; this.form = { nombre: m.nombre, cantidad: m.cantidad, umbralWarning: m.umbralWarning, tipoMaterialAuxiliarId: m.tipoMaterialAuxiliarId, codigoBarras: m.codigoBarras }; }
+    if (m) { this.editing.set(true); this.editId = m.id; this.editVersion = m.version ?? null; this.form = { nombre: m.nombre, cantidad: m.cantidad, umbralWarning: m.umbralWarning, tipoMaterialAuxiliarId: m.tipoMaterialAuxiliarId, codigoBarras: m.codigoBarras }; }
     else { this.editing.set(false); this.form = { nombre: '', cantidad: 0, umbralWarning: null, tipoMaterialAuxiliarId: null, codigoBarras: null }; }
     this.errorForm.set(null);
     this.showForm.set(true);
@@ -115,7 +119,7 @@ export class MaterialAuxiliarListComponent implements OnInit {
   closeForm() { this.showForm.set(false); }
 
   guardar() {
-    const obs = this.editing() ? this.api.put<MaterialAuxiliar>(`materiales-auxiliares/${this.editId}`, this.form) : this.api.post<MaterialAuxiliar>('materiales-auxiliares', this.form);
+    const obs = this.editing() ? this.api.put<MaterialAuxiliar>(`materiales-auxiliares/${this.editId}`, this.form, this.editVersion) : this.api.post<MaterialAuxiliar>('materiales-auxiliares', this.form);
     obs.subscribe({ next: () => { this.closeForm(); this.load(this.currentPage()); }, error: err => this.errorForm.set(mensajeError(err, 'No se pudo guardar')) });
   }
 

@@ -41,8 +41,9 @@ public class BarricaController {
     }
 
     @PutMapping("/{id}")
-    public BarricaResponse update(@PathVariable Long id, @Valid @RequestBody BarricaRequest request) {
-        return barricaService.update(id, request);
+    public BarricaResponse update(@PathVariable Long id, @Valid @RequestBody BarricaRequest request,
+                                  @RequestHeader(value = "If-Match", required = false) Long version) {
+        return barricaService.update(id, request, version);
     }
 
     @DeleteMapping("/{id}")

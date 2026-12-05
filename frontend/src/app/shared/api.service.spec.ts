@@ -47,6 +47,13 @@ describe('ApiService', () => {
     req.flush({ content: [], totalElements: 0, totalPages: 0, number: 2, size: 20 });
   });
 
+  it('put envía la versión de la ficha en If-Match solo si la hay', () => {
+    api.put('corchos/3', { nombre: 'x' }, 4).subscribe();
+    expect(http.expectOne('/api/corchos/3').request.headers.get('If-Match')).toBe('4');
+    api.put('corchos/3', { nombre: 'x' }).subscribe();
+    expect(http.expectOne('/api/corchos/3').request.headers.has('If-Match')).toBe(false);
+  });
+
   it('escanear codifica el código en la URL', () => {
     api.escanear('BOT 1/2').subscribe();
     http.expectOne('/api/escaneo/BOT%201%2F2').flush({ tipo: 'botella', id: 1, nombre: 'x', detalle: {} });

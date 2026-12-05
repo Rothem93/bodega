@@ -1,5 +1,9 @@
 package com.molinero.bodega.barrica;
 
+import com.molinero.bodega.movimiento.MotivoMovimiento;
+import com.molinero.bodega.movimiento.MovimientoService;
+import com.molinero.bodega.movimiento.OrigenMovimiento;
+import com.molinero.bodega.movimiento.TipoStock;
 import com.molinero.bodega.codigobarras.CodigoBarrasService;
 import com.molinero.bodega.barrica.application.BarricaServiceImpl;
 import com.molinero.bodega.barrica.domain.Barrica;
@@ -28,6 +32,8 @@ import static org.mockito.Mockito.when;
 @ExtendWith(MockitoExtension.class)
 class BarricaServiceTest {
 
+    private static final OrigenMovimiento ORIGEN = OrigenMovimiento.de(MotivoMovimiento.EMBOTELLADO);
+
     @Mock
     private BarricaRepository barricaRepository;
 
@@ -40,6 +46,9 @@ class BarricaServiceTest {
     @Mock
     private com.molinero.bodega.catalogo.CatalogoService catalogo;
 
+    @Mock
+    private MovimientoService movimientos;
+
     @InjectMocks
     private BarricaServiceImpl barricaService;
 
@@ -47,6 +56,7 @@ class BarricaServiceTest {
     void codigosLibres() {
         // El registro de códigos devuelve el código normalizado; aquí, el mismo que llega.
         lenient().when(codigos.reservar(any(), any(), any())).thenAnswer(inv -> inv.getArgument(2));
+        lenient().when(barricaRepository.saveAndFlush(any())).thenAnswer(inv -> inv.getArgument(0));
     }
 
     @Test
@@ -77,12 +87,12 @@ class BarricaServiceTest {
         barrica.setNombre("Barrica Test");
         barrica.setCantidad(new BigDecimal("100.00"));
         when(barricaRepository.findById(1L)).thenReturn(Optional.of(barrica));
-        when(barricaRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
 
-        barricaService.decrementarCantidad(1L, new BigDecimal("30.00"));
+        barricaService.decrementarCantidad(1L, new BigDecimal("30.00"), ORIGEN);
 
         assertThat(barrica.getCantidad()).isEqualByComparingTo(new BigDecimal("70.00"));
-        verify(barricaRepository).save(barrica);
+        verify(barricaRepository).saveAndFlush(barrica);
+        verify(movimientos).registrar(TipoStock.BARRICA, 1L, new BigDecimal("-30.00"), new BigDecimal("70.00"), ORIGEN);
     }
 
     @Test
@@ -93,7 +103,7 @@ class BarricaServiceTest {
         barrica.setCantidad(new BigDecimal("10.00"));
         when(barricaRepository.findById(1L)).thenReturn(Optional.of(barrica));
 
-        assertThatThrownBy(() -> barricaService.decrementarCantidad(1L, new BigDecimal("50.00")))
+        assertThatThrownBy(() -> barricaService.decrementarCantidad(1L, new BigDecimal("50.00"), ORIGEN))
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("no tiene suficiente cantidad");
     }
@@ -135,7 +145,7 @@ class BarricaServiceTest {
         var barrica = barricaGuardada("0", null);
         vinoExiste(5L, "Garnacha");
 
-        barricaService.llenar(1L, new BigDecimal("200"), 5L);
+        barricaService.llenar(1L, new BigDecimal("200"), 5L, null);
 
         assertThat(barrica.getVinoId()).isEqualTo(5L);
         assertThat(barrica.getCantidad()).isEqualByComparingTo("200");
@@ -146,11 +156,11 @@ class BarricaServiceTest {
         var barrica = barricaGuardada("50", 4L);
         vinoExiste(5L, "Garnacha");
 
-        assertThatThrownBy(() -> barricaService.llenar(1L, new BigDecimal("200"), 5L))
+        assertThatThrownBy(() -> barricaService.llenar(1L, new BigDecimal("200"), 5L, null))
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("contiene otro vino");
         assertThat(barrica.getVinoId()).isEqualTo(4L);
-        verify(barricaRepository, never()).save(any());
+        verify(barricaRepository, never()).saveAndFlush(any());
     }
 
     @Test
@@ -158,7 +168,7 @@ class BarricaServiceTest {
         var barrica = barricaGuardada("50", 5L);
         vinoExiste(5L, "Garnacha");
 
-        barricaService.llenar(1L, new BigDecimal("225"), 5L);
+        barricaService.llenar(1L, new BigDecimal("225"), 5L, null);
 
         assertThat(barrica.getCantidad()).isEqualByComparingTo("225");
     }
@@ -168,7 +178,7 @@ class BarricaServiceTest {
         barricaGuardada("0", null);
         when(vinoService.findById(9L)).thenThrow(new EntityNotFoundException("Vino no encontrado: 9"));
 
-        assertThatThrownBy(() -> barricaService.llenar(1L, new BigDecimal("10"), 9L))
+        assertThatThrownBy(() -> barricaService.llenar(1L, new BigDecimal("10"), 9L, null))
                 .isInstanceOf(EntityNotFoundException.class);
     }
 
@@ -176,11 +186,11 @@ class BarricaServiceTest {
     void vaciarYLimpiar_quitanElVino() {
         var barrica = barricaGuardada("100", 5L);
 
-        barricaService.vaciar(1L);
+        barricaService.vaciar(1L, null);
         assertThat(barrica.getVinoId()).isNull();
 
         barrica.setVinoId(5L);
-        barricaService.limpiar(1L);
+        barricaService.limpiar(1L, null);
         assertThat(barrica.getVinoId()).isNull();
     }
 }

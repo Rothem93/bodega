@@ -8,13 +8,13 @@ public record MaterialAuxiliarResponse(
         Integer cantidad,
         Integer umbralWarning,
         Long tipoMaterialAuxiliarId,
-        String codigoBarras
+        String codigoBarras,
+        Long version
 ) {
 
     public static MaterialAuxiliarResponse from(MaterialAuxiliar m) {
         return new MaterialAuxiliarResponse(
                 m.getId(), m.getNombre(), m.getCantidad(), m.getUmbralWarning(),
-                m.getTipoMaterialAuxiliarId(), m.getCodigoBarras()
-        );
+                m.getTipoMaterialAuxiliarId(), m.getCodigoBarras(), m.getVersion());
     }
 }

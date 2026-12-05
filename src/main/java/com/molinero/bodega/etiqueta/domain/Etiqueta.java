@@ -15,4 +15,7 @@ public class Etiqueta {
     @NotNull @Enumerated(EnumType.STRING) @Column(nullable = false) private PosicionEtiqueta posicion;
     @Column(name = "tipo_etiqueta_id") private Long tipoEtiquetaId;
     @Column(name = "codigo_barras", unique = true) private String codigoBarras;
+
+    /** Bloqueo optimista: dos cambios a la vez sobre la misma ficha dan 409 en lugar de pisarse. */
+    @Version private Long version;
 }

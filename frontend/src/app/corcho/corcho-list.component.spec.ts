@@ -6,7 +6,7 @@ import { RouterTestingHarness } from '@angular/router/testing';
 import { CorchoListComponent } from './corcho-list.component';
 
 const pagina = <T>(content: T[]) => ({ content, totalElements: content.length, totalPages: 1, number: 0, size: 20 });
-const CORCHO = { id: 3, nombre: 'Natural 45mm', cantidad: 100, umbralWarning: null, tipoCorchoId: null, codigoBarras: 'C-1' };
+const CORCHO = { id: 3, nombre: 'Natural 45mm', cantidad: 100, umbralWarning: null, tipoCorchoId: null, codigoBarras: 'C-1', version: 0 };
 
 /** Los formularios de inventario muestran el error que devuelve el backend en lugar de fallar en silencio. */
 describe('CorchoListComponent: errores del backend', () => {
@@ -69,6 +69,21 @@ describe('CorchoListComponent: errores del backend', () => {
     componente.openForm(CORCHO);
 
     expect(componente.errorForm()).toBeNull();
+  });
+
+  it('editar envía la versión de la ficha y no deja tocar el stock', async () => {
+    componente.openForm({ ...CORCHO, version: 4 });
+    harness.detectChanges();
+    await harness.fixture.whenStable();  // ngModel aplica disabled en una microtarea
+    const cantidad = (harness.routeNativeElement as HTMLElement).querySelector('input[name=cantidad]') as HTMLInputElement;
+    expect(cantidad.disabled).toBe(true);
+    expect(texto()).toContain('entrada o ajuste');
+
+    componente.guardar();
+    const put = http.expectOne({ method: 'PUT', url: '/api/corchos/3' });
+    expect(put.request.headers.get('If-Match')).toBe('4');
+    put.flush({ ...CORCHO, version: 5 });
+    http.expectOne(r => r.url === '/api/corchos').flush(pagina([CORCHO]));
   });
 
   it('eliminar un corcho en uso muestra el 409 encima del listado y no recarga', () => {

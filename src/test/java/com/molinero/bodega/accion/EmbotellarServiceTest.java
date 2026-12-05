@@ -1,5 +1,6 @@
 package com.molinero.bodega.accion;
 
+import com.molinero.bodega.movimiento.OrigenMovimiento;
 import com.molinero.bodega.accion.application.EmbotellarServiceImpl;
 import com.molinero.bodega.barrica.BarricaResponse;
 import com.molinero.bodega.barrica.BarricaService;
@@ -59,11 +60,11 @@ class EmbotellarServiceTest {
     /** Barrica con 300 como tipo de barrica; {@code vinoId} es el vino que contiene ahora. */
     private static BarricaResponse barrica(Long id, Long vinoId, String cantidad) {
         return new BarricaResponse(id, "Barrica " + id, new BigDecimal("225"),
-                cantidad == null ? null : new BigDecimal(cantidad), null, null, null, null, 300L, vinoId, null);
+                cantidad == null ? null : new BigDecimal(cantidad), null, null, null, null, 300L, vinoId, null, null);
     }
 
     private static EtiquetaResponse etiqueta(Long id, String nombre, PosicionEtiqueta posicion) {
-        return new EtiquetaResponse(id, nombre, 200, null, posicion, null, null);
+        return new EtiquetaResponse(id, nombre, 200, null, posicion, null, null, null);
     }
 
     @Test
@@ -73,29 +74,29 @@ class EmbotellarServiceTest {
                 new VinoResponse(1L, "Malbec", null, null, 5L, 6L, 8L, null));
 
         when(corchoService.findById(2L)).thenReturn(
-                new CorchoResponse(2L, "Corcho Natural", 200, null, 100L, null));
+                new CorchoResponse(2L, "Corcho Natural", 200, null, 100L, null, null));
 
         when(canulaService.findById(3L)).thenReturn(
-                new CanulaResponse(3L, "Cánula Estándar", 200, null, 200L, null));
+                new CanulaResponse(3L, "Cánula Estándar", 200, null, 200L, null, null));
 
         when(barricaService.findById(10L)).thenReturn(
                 barrica(10L, 1L, null));
 
         var botellaCreada = new BotellaResponse(1L, LocalDateTime.now(), null, 50,
-                1L, 5L, 300L, 100L, 6L, 200L, 4L, 7L, null);
-        when(botellaService.create(any(BotellaRequest.class))).thenReturn(botellaCreada);
+                1L, 5L, 300L, 100L, 6L, 200L, 4L, 7L, null, null);
+        when(botellaService.create(any(BotellaRequest.class), any(OrigenMovimiento.class))).thenReturn(botellaCreada);
 
         var request = new EmbotellarRequest(1L, 10L, 50, 2L, 3L, 4L, 7L, null);
         var result = embotellarService.embotellar(request);
 
         // 50 botellas * 0.75 litros = 37.5 litros
-        verify(barricaService).decrementarCantidad(eq(10L), eq(new BigDecimal("37.50")));
-        verify(corchoService).decrementarCantidad(2L, 50);
-        verify(canulaService).decrementarCantidad(3L, 50);
-        verify(etiquetaService).decrementarCantidad(4L, 50);
-        verify(etiquetaService).decrementarCantidad(7L, 50);
+        verify(barricaService).decrementarCantidad(eq(10L), eq(new BigDecimal("37.50")), any(OrigenMovimiento.class));
+        verify(corchoService).decrementarCantidad(eq(2L), eq(50), any(OrigenMovimiento.class));
+        verify(canulaService).decrementarCantidad(eq(3L), eq(50), any(OrigenMovimiento.class));
+        verify(etiquetaService).decrementarCantidad(eq(4L), eq(50), any(OrigenMovimiento.class));
+        verify(etiquetaService).decrementarCantidad(eq(7L), eq(50), any(OrigenMovimiento.class));
         var botella = ArgumentCaptor.forClass(BotellaRequest.class);
-        verify(botellaService).create(botella.capture());
+        verify(botellaService).create(botella.capture(), any(OrigenMovimiento.class));
         // El tipo de uva y el de vino salen del vino, no de la petición.
         assertThat(botella.getValue().tipoUvaId()).isEqualTo(5L);
         assertThat(botella.getValue().tipoVinoId()).isEqualTo(6L);
@@ -113,8 +114,8 @@ class EmbotellarServiceTest {
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("Trasera Reserva")
                 .hasMessageContaining("DELANTERA");
-        verify(barricaService, never()).decrementarCantidad(any(), any());
-        verify(etiquetaService, never()).decrementarCantidad(any(), anyInt());
+        verify(barricaService, never()).decrementarCantidad(any(), any(), any());
+        verify(etiquetaService, never()).decrementarCantidad(any(), anyInt(), any());
         verifyNoInteractions(botellaService);
     }
 
@@ -140,7 +141,7 @@ class EmbotellarServiceTest {
         assertThatThrownBy(() -> embotellarService.embotellar(new EmbotellarRequest(1L, 10L, 10, 2L, 3L, 4L, 7L, null)))
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("no contiene el vino 'Malbec'");
-        verify(barricaService, never()).decrementarCantidad(any(), any());
+        verify(barricaService, never()).decrementarCantidad(any(), any(), any());
         verifyNoInteractions(corchoService, botellaService);
     }
 
@@ -184,22 +185,22 @@ class EmbotellarServiceTest {
                 new VinoResponse(1L, "Malbec", null, null, null, null, null, null));
 
         when(corchoService.findById(2L)).thenReturn(
-                new CorchoResponse(2L, "Corcho", 200, null, 100L, null));
+                new CorchoResponse(2L, "Corcho", 200, null, 100L, null, null));
 
         when(canulaService.findById(3L)).thenReturn(
-                new CanulaResponse(3L, "Cánula", 200, null, 200L, null));
+                new CanulaResponse(3L, "Cánula", 200, null, 200L, null, null));
 
         when(barricaService.findById(10L)).thenReturn(
                 barrica(10L, 1L, null));
 
-        when(botellaService.create(any(BotellaRequest.class))).thenReturn(
+        when(botellaService.create(any(BotellaRequest.class), any(OrigenMovimiento.class))).thenReturn(
                 new BotellaResponse(1L, LocalDateTime.now(), null, 10,
-                        1L, 5L, 300L, 100L, 6L, 200L, 4L, 7L, null));
+                        1L, 5L, 300L, 100L, 6L, 200L, 4L, 7L, null, null));
 
         var request = new EmbotellarRequest(1L, 10L, 10, 2L, 3L, 4L, 7L, new BigDecimal("1.5"));
         embotellarService.embotellar(request);
 
         // 10 botellas * 1.5 litros = 15 litros
-        verify(barricaService).decrementarCantidad(eq(10L), eq(new BigDecimal("15.0")));
+        verify(barricaService).decrementarCantidad(eq(10L), eq(new BigDecimal("15.0")), any(OrigenMovimiento.class));
     }
 }

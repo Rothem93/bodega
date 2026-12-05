@@ -173,14 +173,19 @@ public class TareaServiceImpl implements TareaService {
         return mensaje.length() > MAX_ERROR_DETALLE ? mensaje.substring(0, MAX_ERROR_DETALLE) : mensaje;
     }
 
+    /** Referencia de los movimientos de stock que provoca la tarea. */
+    private static String referencia(TareaProgramada tarea) {
+        return "Tarea #" + tarea.getId();
+    }
+
     private void ejecutarVaciado(TareaProgramada tarea) {
-        barricaService.vaciar(tarea.getBarricaId());
+        barricaService.vaciar(tarea.getBarricaId(), referencia(tarea));
     }
 
     private void ejecutarLlenado(TareaProgramada tarea) {
         var barrica = barricaService.findById(tarea.getBarricaId());
         BigDecimal litros = tarea.getLitros() != null ? tarea.getLitros() : barrica.capacidad();
-        barricaService.llenar(tarea.getBarricaId(), litros, tarea.getVinoId());
+        barricaService.llenar(tarea.getBarricaId(), litros, tarea.getVinoId(), referencia(tarea));
     }
 
     private void ejecutarQuimicos(TareaProgramada tarea) {
@@ -189,7 +194,7 @@ public class TareaServiceImpl implements TareaService {
     }
 
     private void ejecutarLimpiado(TareaProgramada tarea) {
-        barricaService.limpiar(tarea.getBarricaId());
+        barricaService.limpiar(tarea.getBarricaId(), referencia(tarea));
         log.info("Barrica {} limpiada", tarea.getBarricaId());
     }
 
