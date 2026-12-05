@@ -4,7 +4,7 @@
 # Detrás de un proxy que inspecciona TLS, pasar su CA (PEM) como secreto para npm y Maven:
 #   docker build --secret id=ca,src=/ruta/ca.pem -t bodega .
 
-FROM node:22-alpine AS frontend
+FROM node:24-alpine AS frontend
 WORKDIR /frontend
 COPY frontend/package.json frontend/package-lock.json ./
 RUN --mount=type=secret,id=ca,required=false --mount=type=cache,target=/root/.npm \

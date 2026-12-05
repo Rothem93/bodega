@@ -10,6 +10,9 @@
     "beta:android": "node scripts/beta-android.mjs"
   },
   "private": true,
+  "engines": {
+    "node": ">=24"
+  },
   "dependencies": {
     "@angular/animations": "^19.2.0",
     "@angular/common": "^19.2.0",
