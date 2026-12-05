@@ -48,10 +48,10 @@ public class EmbotellarServiceImpl implements EmbotellarService {
                     .formatted(barrica.nombre(), vino.nombre()));
         }
 
+        comprobarMateriales(request.corchoId(), request.canulaId(),
+                request.etiquetaDelanteraId(), request.etiquetaTraseraId());
         var corcho = corchoService.findById(request.corchoId());
         var canula = canulaService.findById(request.canulaId());
-        comprobarPosicion(request.etiquetaDelanteraId(), PosicionEtiqueta.DELANTERA);
-        comprobarPosicion(request.etiquetaTraseraId(), PosicionEtiqueta.TRASERA);
 
         BigDecimal litrosTotales = request.litrosPorBotellaOrDefault()
                 .multiply(BigDecimal.valueOf(request.cantidadBotellas()));
@@ -77,6 +77,14 @@ public class EmbotellarServiceImpl implements EmbotellarService {
                 null
         );
         return botellaService.create(botellaRequest);
+    }
+
+    @Override
+    public void comprobarMateriales(Long corchoId, Long canulaId, Long etiquetaDelanteraId, Long etiquetaTraseraId) {
+        corchoService.findById(corchoId);
+        canulaService.findById(canulaId);
+        comprobarPosicion(etiquetaDelanteraId, PosicionEtiqueta.DELANTERA);
+        comprobarPosicion(etiquetaTraseraId, PosicionEtiqueta.TRASERA);
     }
 
     /** Una etiqueta trasera en el hueco delantero (o la misma etiqueta en los dos) se rechaza con 409. */

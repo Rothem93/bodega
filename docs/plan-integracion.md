@@ -63,7 +63,7 @@ Orden recomendado: **Fase 0 → 1 → 2 → 3 → 4**. La Fase 1 corrige errores
 
 ### 1.2 Validación de tareas según su tipo — HECHO
 
-> Resuelto: `@TareaRequestValida` (validador `TareaRequestValidator`) exige `barricaId` en VACIADO, LLENADO, LIMPIADO y QUIMICOS_CONTROLES, y todos los datos del embotellado en EMBOTELLADO, con cantidad entera de botellas; cada campo que falta sale en `errores` con 400. Al crear se comprueba que la barrica existe (404 si no). Decisión: se admite `fechaProgramada` pasada, se ejecuta en la siguiente pasada. Cubierto por `TareaRequestValidacionTest`, `TareaCrearIntegrationTest` y `TareaServiceTest`. Pendiente: en EMBOTELLADO no se comprueba al crear que existan vino, corcho, cánula y etiquetas; si faltan, la tarea acaba en ERROR al ejecutarse.
+> Resuelto: `@TareaRequestValida` (validador `TareaRequestValidator`) exige `barricaId` en VACIADO, LLENADO, LIMPIADO y QUIMICOS_CONTROLES, y todos los datos del embotellado en EMBOTELLADO, con cantidad entera de botellas; cada campo que falta sale en `errores` con 400. Al crear se comprueba que la barrica existe (404 si no). Decisión: se admite `fechaProgramada` pasada, se ejecuta en la siguiente pasada. Cubierto por `TareaRequestValidacionTest`, `TareaCrearIntegrationTest` y `TareaServiceTest`. En EMBOTELLADO se comprueba además al crear que existen vino, corcho, cánula y etiquetas (404) y que cada etiqueta va en su posición (409), con `EmbotellarService.comprobarMateriales`; ni el stock ni que la barrica contenga ya el vino, que pueden cambiar antes de ejecutarse (`ValidacionesAlGuardarIntegrationTest`).
 - **Problema**: `TareaRequest` solo exige `tipo` y `fechaProgramada`. Se puede programar un VACIADO sin `barricaId` o un EMBOTELLADO sin vino/corcho/etiquetas; el fallo aparece al ejecutar, no al crear.
 - **Cambio**: validación por tipo al crear (validador de clase `@ValidTareaRequest` o comprobación en `crear`):
   - VACIADO, LLENADO, LIMPIADO, QUIMICOS_CONTROLES → `barricaId` obligatorio y existente.
@@ -82,7 +82,7 @@ Orden recomendado: **Fase 0 → 1 → 2 → 3 → 4**. La Fase 1 corrige errores
 
 ### 1.4 Validaciones de cantidad en ventas — HECHO
 
-> Resuelto: `@Positive` en cantidad de venta, `litrosPorBotella` de embotellado, capacidad de barrica y `cantidad` de tarea; `@PositiveOrZero` en precio de venta, stocks, umbrales, graduación y coste de vino. Cubierto por `ValidacionCantidadesTest` y `VentaValidacionIntegrationTest`. Pendiente: no se valida que la cantidad de una barrica no supere su capacidad al crearla o editarla, y los métodos `decrementarCantidad` no rechazan valores negativos si se les llama desde código interno.
+> Resuelto: `@Positive` en cantidad de venta, `litrosPorBotella` de embotellado, capacidad de barrica y `cantidad` de tarea; `@PositiveOrZero` en precio de venta, stocks, umbrales, graduación y coste de vino. Cubierto por `ValidacionCantidadesTest` y `VentaValidacionIntegrationTest`. La cantidad de una barrica ya no puede superar su capacidad al crearla o editarla (409). Pendiente: los métodos `decrementarCantidad` no rechazan valores negativos si se les llama desde código interno.
 - **Problema**: `VentaRequest.cantidad` (`venta/VentaRequest.java:9`) solo tiene `@NotNull`. Una venta con cantidad negativa pasa la comprobación de stock y **aumenta** las botellas. Lo mismo con `precioUnitario` negativo.
 - **Cambio**: `@Positive` en `cantidad` y `@PositiveOrZero` en `precioUnitario`. Revisar el resto de `Request` con cantidades (corcho, cánula, etiqueta, barrica…) y aplicar lo mismo.
 - **Aceptación**: tests de validación devuelven 400 para valores negativos.
@@ -96,7 +96,7 @@ Orden recomendado: **Fase 0 → 1 → 2 → 3 → 4**. La Fase 1 corrige errores
 > - Frontend: el formulario de vinos tiene desplegables de tipo de uva, tipo de vino y lote; el embotellado muestra el error del backend y el código de la botella.
 > - Cubierto por `EmbotellarServiceTest`, `BotellaServiceTest` y `EmbotellarIntegrationTest`; comprobado con el jar y peticiones HTTP.
 >
-> Pendiente: no se comprueba que existan el tipo de uva, el tipo de vino ni el lote al guardar un vino. Un código `BOT-…` puesto a mano en otra entidad chocaría con el generado (lo resuelve la unicidad global de la tarea 1.7).
+> Al guardar un vino se comprueba que existen el tipo de uva, el tipo de vino y el lote (404). Pendiente: los demás `tipoXxxId` (barrica, corcho, cánula, etiqueta…) siguen sin comprobarse, y borrar un lote no mira si lo usa un vino. Un código `BOT-…` puesto a mano en otra entidad chocaría con el generado (lo resuelve la unicidad global de la tarea 1.7).
 - **Problema**:
   - `tipoUvaId` y `tipoVinoId` vienen del cliente (`accion/application/EmbotellarServiceImpl.java:63,66`) en vez de salir del vino o del lote; pueden contradecir al vino.
   - La botella creada no tiene `codigoBarras`, así que no se puede escanear aunque el escáner la busca.
@@ -186,7 +186,7 @@ Todas como componentes standalone con signals, igual que las existentes, y enlaz
 - Un componente genérico con una pestaña por catálogo (salen de `GET /api/catalogo`; la elegida va en `?tipo=`): listar, añadir, renombrar en línea y borrar. Si el tipo está en uso, se muestra el 409 del backend ("está en uso (barricas: 1)").
 - `shared/catalogo-opciones.service.ts` carga cada catálogo una vez y lo comparte; la pantalla de catálogo lo refresca tras cada cambio, así los desplegables ven el cambio sin recargar.
 - Los formularios de barricas, corchos, cánulas, etiquetas, productos enológicos y materiales auxiliares tienen ahora desplegable y columna de tipo (antes no se podía fijar); vinos usa el mismo servicio. Las botellas no, porque sus tipos los copia el embotellado.
-- Pendiente: el backend admite nombres repetidos dentro de un catálogo.
+- Los nombres de cada catálogo son únicos: el servicio los compara sin mayúsculas ni espacios a los lados (409 "ya existe") y `V3__catalogo_nombre_unico.sql` añade la restricción única por si dos altas llegan a la vez.
 
 ### 3.4 Panel de inicio (`/panel`) — HECHO
 - Es la ruta por defecto (también tras el login). Arriba, acceso destacado al escáner y un campo de código manual que abre `/scanner?codigo=…` ya buscando.

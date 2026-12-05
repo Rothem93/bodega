@@ -143,6 +143,10 @@ public class BarricaServiceImpl implements BarricaService {
     }
 
     private void mapFromRequest(Barrica barrica, BarricaRequest request) {
+        if (request.cantidad().compareTo(request.capacidad()) > 0) {
+            throw new IllegalStateException("La cantidad (%s) excede la capacidad de la barrica (%s)"
+                    .formatted(request.cantidad(), request.capacidad()));
+        }
         barrica.setNombre(request.nombre());
         barrica.setCapacidad(request.capacidad());
         barrica.setCantidad(request.cantidad());

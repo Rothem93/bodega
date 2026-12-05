@@ -9,7 +9,6 @@ import com.molinero.bodega.catalogo.infrastructure.persistence.*;
 import jakarta.persistence.EntityNotFoundException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
-import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -23,7 +22,7 @@ import java.util.stream.Collectors;
 public class CatalogoServiceImpl implements CatalogoService {
 
     /** Repositorio y constructor de la entidad de cada catálogo. */
-    private record Tabla(JpaRepository<TipoBase, Long> repositorio, Supplier<TipoBase> nuevo) {
+    private record Tabla(TipoRepository<TipoBase> repositorio, Supplier<TipoBase> nuevo) {
     }
 
     private final Map<TipoCatalogo, Tabla> tablas = new EnumMap<>(TipoCatalogo.class);
@@ -45,10 +44,10 @@ public class CatalogoServiceImpl implements CatalogoService {
     }
 
     @SuppressWarnings("unchecked")
-    private <T extends TipoBase> void registrar(TipoCatalogo catalogo, JpaRepository<T, Long> repositorio,
+    private <T extends TipoBase> void registrar(TipoCatalogo catalogo, TipoRepository<T> repositorio,
                                                 Supplier<T> nuevo) {
         // Seguro: cada repositorio solo recibe entidades creadas con su propio constructor.
-        tablas.put(catalogo, new Tabla((JpaRepository<TipoBase, Long>) repositorio, nuevo::get));
+        tablas.put(catalogo, new Tabla((TipoRepository<TipoBase>) repositorio, nuevo::get));
     }
 
     @Override
@@ -65,6 +64,9 @@ public class CatalogoServiceImpl implements CatalogoService {
     @Transactional
     public CatalogoResponse create(TipoCatalogo catalogo, String nombre) {
         var tabla = tabla(catalogo);
+        if (tabla.repositorio().existsByNombreIgnoreCase(nombre.strip())) {
+            throw repetido(catalogo, nombre);
+        }
         var tipo = tabla.nuevo().get();
         tipo.setNombre(nombre.strip());
         return CatalogoResponse.from(tabla.repositorio().save(tipo));
@@ -74,6 +76,9 @@ public class CatalogoServiceImpl implements CatalogoService {
     @Transactional
     public CatalogoResponse update(TipoCatalogo catalogo, Long id, String nombre) {
         var tipo = entidad(catalogo, id);
+        if (tabla(catalogo).repositorio().existsByNombreIgnoreCaseAndIdNot(nombre.strip(), id)) {
+            throw repetido(catalogo, nombre);
+        }
         tipo.setNombre(nombre.strip());
         return CatalogoResponse.from(tabla(catalogo).repositorio().save(tipo));
     }
@@ -91,6 +96,11 @@ public class CatalogoServiceImpl implements CatalogoService {
             throw new IllegalStateException("No se puede borrar '%s': está en uso (%s)".formatted(tipo.getNombre(), enUso));
         }
         tabla(catalogo).repositorio().delete(tipo);
+    }
+
+    /** Sin mayúsculas ni espacios de diferencia: "tinto" y " Tinto" son el mismo tipo. */
+    private static IllegalStateException repetido(TipoCatalogo catalogo, String nombre) {
+        return new IllegalStateException("%s: ya existe '%s'".formatted(catalogo.nombre(), nombre.strip()));
     }
 
     private Tabla tabla(TipoCatalogo catalogo) {

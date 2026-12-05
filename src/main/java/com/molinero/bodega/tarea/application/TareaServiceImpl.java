@@ -77,6 +77,11 @@ public class TareaServiceImpl implements TareaService {
         if (request.vinoId() != null) {
             vinoService.findById(request.vinoId());
         }
+        // Un material borrado o una etiqueta en el hueco equivocado se descubría al ejecutar, con la tarea en ERROR.
+        if (request.tipo() == TipoTarea.EMBOTELLADO) {
+            embotellarService.comprobarMateriales(request.corchoId(), request.canulaId(),
+                    request.etiquetaDelanteraId(), request.etiquetaTraseraId());
+        }
         var tarea = new TareaProgramada();
         tarea.setTipo(request.tipo());
         tarea.setEstado(EstadoTarea.PENDIENTE);
