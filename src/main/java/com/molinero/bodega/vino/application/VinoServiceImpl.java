@@ -11,6 +11,8 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import java.util.Collection;
+import java.util.List;
 
 @Service @RequiredArgsConstructor
 public class VinoServiceImpl implements VinoService {
@@ -19,6 +21,7 @@ public class VinoServiceImpl implements VinoService {
 
     @Override public Page<VinoResponse> findAll(Pageable p) { return vinoRepository.findAll(p).map(VinoResponse::from); }
     @Override public VinoResponse findById(Long id) { return VinoResponse.from(entity(id)); }
+    @Override public List<VinoResponse> findAllById(Collection<Long> ids) { return vinoRepository.findAllById(ids).stream().map(VinoResponse::from).toList(); }
     @Override public VinoResponse findByCodigoBarras(String cb) {
         return VinoResponse.from(vinoRepository.findByCodigoBarras(cb).orElseThrow(() -> new EntityNotFoundException("Vino no encontrado con código de barras: " + cb)));
     }

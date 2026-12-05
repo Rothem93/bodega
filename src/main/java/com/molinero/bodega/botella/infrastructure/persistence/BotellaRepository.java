@@ -8,4 +8,14 @@ import java.util.Optional;
 public interface BotellaRepository extends JpaRepository<Botella, Long> {
 
     Optional<Botella> findByCodigoBarras(String codigoBarras);
+
+    long countByTipoUvaId(Long tipoId);
+
+    long countByTipoBarricaId(Long tipoId);
+
+    long countByTipoCorchoId(Long tipoId);
+
+    long countByTipoVinoId(Long tipoId);
+
+    long countByTipoCanulaId(Long tipoId);
 }

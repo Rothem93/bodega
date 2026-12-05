@@ -51,12 +51,12 @@ Módulos de orquestación (no tienen entidad propia, componen otros servicios):
 - `codigobarras`: registro común `codigo_barras(codigo único, tipo, entidad_id)` que impide repetir un código entre tablas. Cada servicio con `codigoBarras` llama a `CodigoBarrasService.reservar` al mapear la petición (normaliza: vacío pasa a `null`; 409 si otra entidad lo usa), a `registrar` tras guardar y a `liberar` al borrar. Escribir `codigoBarras` directamente con un repositorio deja el registro desfasado.
 - `escaneo`: `GET /api/escaneo/{codigo}` resuelve el código en el registro (`TipoCodigo`) y carga la entidad con su `findById`; devuelve `EscaneoResponse(tipo, id, nombre, detalle)`. El valor de `tipo` (el `TipoCodigo` en minúsculas) lo usa el frontend para navegar.
 - `tarea`: `TareaProgramada` + `TareaScheduler` (`@Scheduled`, intervalo `bodega.scheduler.intervalo-ms`, por defecto 60 s; `@EnableScheduling` en `BodegaApplication`). `TareaServiceImpl.ejecutar` despacha por `TipoTarea` a `BarricaService` o `EmbotellarService`.
-- `catalogo`: tablas de tipos (`TipoUva`, `TipoVino`, `TipoBarrica`…) heredando de `TipoBase`, con un endpoint CRUD por tipo en `/api/catalogo/tipos-*`.
+- `catalogo`: tablas de tipos (`TipoUva`, `TipoVino`, `TipoBarrica`…) heredando de `TipoBase`, enumeradas en `TipoCatalogo`, con un único CRUD genérico en `/api/catalogo/{catalogo}` (`tipos-uva`, `tipos-vino`…; `GET /api/catalogo` los lista). Para que borrar un tipo en uso dé 409 sin crear dependencias hacia catálogo, cada módulo que guarda un id de tipo implementa `UsoCatalogo` (componente interno en su `application/`) con un `countBy…` de su repositorio: al añadir un campo `tipoXxxId` hay que contarlo ahí.
 
 Convenciones:
 
 - Los descuentos de stock (`decrementarCantidad`) lanzan `IllegalStateException` si no hay stock; `GlobalExceptionHandler` la traduce a 409. `EntityNotFoundException` → 404, errores de validación → 400 con `ProblemDetail` y propiedad `errores`.
-- Listados paginados con `Pageable` y respuesta `Page<T>` de Spring.
+- Listados paginados con `Pageable` y respuesta `Page<T>` de Spring. Los filtros opcionales (tareas, ventas) se montan con JPA Specifications; las fechas de filtro son `LocalDate` ISO con ambos extremos incluidos.
 - Esquema: lo crean las migraciones de Flyway (`src/main/resources/db/migration`), en H2 y en Postgres, y Hibernate arranca con `ddl-auto: validate` en todos los perfiles. Cambiar una entidad exige un script nuevo `V<n>__descripcion.sql` (nunca editar uno ya aplicado); si no, fallan el arranque y los tests. Los scripts deben valer para H2 y PostgreSQL a la vez.
 - Seguridad (`seguridad/`): JWT HMAC (jjwt), sesión stateless, un único usuario en memoria con rol ADMIN, CSRF desactivado.
 

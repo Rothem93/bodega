@@ -148,11 +148,12 @@ Orden recomendado: **Fase 0 → 1 → 2 → 3 → 4**. La Fase 1 corrige errores
 
 ## Fase 2 — API que falta en backend
 
-### 2.1 Filtros y consultas para las nuevas pantallas
-- `GET /api/tareas?estado=&tipo=&desde=&hasta=` paginado (hoy solo `findByEstado` sin paginar).
-- `GET /api/ventas?desde=&hasta=&botellaId=` y un resumen `GET /api/ventas/resumen` (unidades e importe por periodo y vino).
-- `GET /api/catalogo/{tipo}` homogéneo para que el frontend use un único componente (hoy hay un endpoint por tipo).
-- `DELETE` en catálogo con control de uso: 409 si algún registro usa ese tipo.
+### 2.1 Filtros y consultas para las nuevas pantallas — HECHO
+- `GET /api/tareas?estado=&tipo=&desde=&hasta=` paginado (Specification; fechas ISO `yyyy-MM-dd`, ambos extremos incluidos; orden por defecto `fechaProgramada` descendente).
+- `GET /api/ventas?desde=&hasta=&botellaId=` paginado (orden por defecto `fecha` descendente) y `GET /api/ventas/resumen?desde=&hasta=`: totales y líneas por mes (`yyyy-MM`) y vino. Se agrega en memoria leyendo botellas y vinos por lote (`findAllById`); una botella sin vino sale como "Sin vino".
+- Catálogo con un único controlador: `GET /api/catalogo` lista los catálogos y `/api/catalogo/{catalogo}[/{id}]` hace el CRUD (`tipos-uva`, `tipos-vino`, …; ruta desconocida, 404). `TipoCatalogo` enumera las tablas.
+- `DELETE` en catálogo con control de uso: cada módulo que guarda un id de tipo publica un `UsoCatalogo` (bean interno) que cuenta sus registros; si la suma no es cero, 409 con el detalle ("está en uso (barricas: 1, botellas: 2)"). Así catálogo no depende de los demás módulos.
+- De paso: un parámetro con valor no convertible (`?estado=RARO`, fecha mal formada) da 400 con el nombre del parámetro, y `/error` queda abierto en `SecurityConfig` (antes esos errores acababan en 401).
 
 ### 2.2 Panel de alertas
 - Endpoint `GET /api/panel` con: barricas bajo umbral (`findBajoUmbral` ya existe), materiales con poco stock (añadir umbral a corcho, cánula, etiqueta), tareas en `ERROR` y tareas pendientes de hoy.

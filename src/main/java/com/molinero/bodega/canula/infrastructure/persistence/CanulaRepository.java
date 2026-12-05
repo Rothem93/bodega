@@ -10,4 +10,6 @@ public interface CanulaRepository extends JpaRepository<Canula, Long> {
     @Query("SELECT c FROM Canula c WHERE c.umbralWarning IS NOT NULL AND c.cantidad <= c.umbralWarning")
     List<Canula> findBajoUmbral();
     Optional<Canula> findByCodigoBarras(String codigoBarras);
+
+    long countByTipoCanulaId(Long tipoId);
 }

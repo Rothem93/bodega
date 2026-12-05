@@ -10,4 +10,6 @@ public interface CorchoRepository extends JpaRepository<Corcho, Long> {
     @Query("SELECT c FROM Corcho c WHERE c.umbralWarning IS NOT NULL AND c.cantidad <= c.umbralWarning")
     List<Corcho> findBajoUmbral();
     Optional<Corcho> findByCodigoBarras(String codigoBarras);
+
+    long countByTipoCorchoId(Long tipoId);
 }

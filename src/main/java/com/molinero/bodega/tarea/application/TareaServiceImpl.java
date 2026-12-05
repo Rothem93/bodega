@@ -16,7 +16,12 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionOperations;
 
+import jakarta.persistence.criteria.Predicate;
+import org.springframework.data.jpa.domain.Specification;
+
 import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.util.ArrayList;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Objects;
@@ -38,6 +43,20 @@ public class TareaServiceImpl implements TareaService {
     @Override
     public Page<TareaResponse> findAll(Pageable pageable) {
         return tareaRepository.findAll(pageable).map(TareaResponse::from);
+    }
+
+    @Override
+    public Page<TareaResponse> buscar(EstadoTarea estado, TipoTarea tipo, LocalDate desde, LocalDate hasta,
+                                      Pageable pageable) {
+        Specification<TareaProgramada> filtro = (raiz, consulta, cb) -> {
+            var condiciones = new ArrayList<Predicate>();
+            if (estado != null) condiciones.add(cb.equal(raiz.get("estado"), estado));
+            if (tipo != null) condiciones.add(cb.equal(raiz.get("tipo"), tipo));
+            if (desde != null) condiciones.add(cb.greaterThanOrEqualTo(raiz.get("fechaProgramada"), desde.atStartOfDay()));
+            if (hasta != null) condiciones.add(cb.lessThan(raiz.get("fechaProgramada"), hasta.plusDays(1).atStartOfDay()));
+            return cb.and(condiciones.toArray(Predicate[]::new));
+        };
+        return tareaRepository.findAll(filtro, pageable).map(TareaResponse::from);
     }
 
     @Override

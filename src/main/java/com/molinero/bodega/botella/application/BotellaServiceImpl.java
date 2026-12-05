@@ -13,6 +13,8 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import java.util.Collection;
+import java.util.List;
 
 @Service
 @RequiredArgsConstructor
@@ -29,6 +31,11 @@ public class BotellaServiceImpl implements BotellaService {
     @Override
     public BotellaResponse findById(Long id) {
         return BotellaResponse.from(findEntityById(id));
+    }
+
+    @Override
+    public List<BotellaResponse> findAllById(Collection<Long> ids) {
+        return botellaRepository.findAllById(ids).stream().map(BotellaResponse::from).toList();
     }
 
     @Override

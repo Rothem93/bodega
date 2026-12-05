@@ -6,4 +6,8 @@ import java.util.Optional;
 
 public interface VinoRepository extends JpaRepository<Vino, Long> {
     Optional<Vino> findByCodigoBarras(String codigoBarras);
+
+    long countByTipoUvaId(Long tipoId);
+
+    long countByTipoVinoId(Long tipoId);
 }

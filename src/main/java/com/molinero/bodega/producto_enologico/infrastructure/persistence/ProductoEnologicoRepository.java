@@ -21,4 +21,6 @@ public interface ProductoEnologicoRepository extends JpaRepository<ProductoEnolo
 
     @Query("SELECT p FROM ProductoEnologico p WHERE p.fechaCaducidad IS NOT NULL AND p.fechaCaducidad BETWEEN :hoy AND :limite")
     List<ProductoEnologico> findProximosACaducar(@Param("hoy") LocalDate hoy, @Param("limite") LocalDate limite);
+
+    long countByTipoProductoEnologicoId(Long tipoId);
 }

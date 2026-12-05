@@ -13,4 +13,6 @@ public interface MaterialAuxiliarRepository extends JpaRepository<MaterialAuxili
     List<MaterialAuxiliar> findBajoUmbral();
 
     Optional<MaterialAuxiliar> findByCodigoBarras(String codigoBarras);
+
+    long countByTipoMaterialAuxiliarId(Long tipoId);
 }

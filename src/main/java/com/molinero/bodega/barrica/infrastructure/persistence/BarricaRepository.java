@@ -15,4 +15,6 @@ public interface BarricaRepository extends JpaRepository<Barrica, Long> {
     Optional<Barrica> findByCodigoBarras(String codigoBarras);
 
     List<Barrica> findByVinoIdOrderByNombre(Long vinoId);
+
+    long countByTipoBarricaId(Long tipoId);
 }
