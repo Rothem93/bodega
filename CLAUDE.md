@@ -67,7 +67,7 @@ Convenciones:
 - `shared/api.service.ts` es el único cliente HTTP: métodos genéricos `getPage/get/post/put/delete` sobre `environment.apiUrl` (`src/environments/environment.ts`), que es la ruta relativa `/api`: en desarrollo la resuelve el proxy de `ng serve` y en producción el frontend se sirve en el mismo dominio que la API. `auth.service.ts` usa la misma base. El CORS del backend (solo `http://localhost:4200`) solo hace falta si se llama a la API desde otro origen.
 - `auth/`: el token JWT se guarda en el cliente y `auth.interceptor.ts` lo añade a cada petición.
 - El escáner usa `html5-qrcode` (import dinámico) y redirige según `tipo` con un mapa en `scanner.component.ts`; al añadir una entidad escaneable hay que añadir su valor a `TipoCodigo`, conectar su servicio al registro y tocar ese mapa y el `switch` de `EscaneoController`.
-- Hay pantallas para las entidades de inventario, para embotellar y para ventas; **tareas, catálogo y panel solo existen en la API**.
+- Hay pantallas para las entidades de inventario, embotellar (que también programa tareas EMBOTELLADO), ventas y tareas; **catálogo y panel solo existen en la API**.
 - `ApiService.getPage/get` aceptan un objeto de filtros (los vacíos no se envían) y `mensajeError(err)` extrae el `detail` y los `errores` del `ProblemDetail` del backend para mostrarlos en los formularios.
 
 ## Trabajo pendiente conocido

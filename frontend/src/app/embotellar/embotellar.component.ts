@@ -1,7 +1,8 @@
 import { Component, OnInit, signal, computed } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { CommonModule } from '@angular/common';
-import { ApiService, Page } from '../shared/api.service';
+import { RouterLink } from '@angular/router';
+import { ApiService, Page, mensajeError } from '../shared/api.service';
 
 interface Vino { id: number; nombre: string; }
 interface Barrica { id: number; nombre: string; cantidad: number; }
@@ -19,7 +20,7 @@ interface Opciones {
 @Component({
   selector: 'app-embotellar',
   standalone: true,
-  imports: [FormsModule, CommonModule],
+  imports: [FormsModule, CommonModule, RouterLink],
   template: `
     <div class="card">
       <h2>Embotellado Inteligente</h2>
@@ -130,7 +131,19 @@ interface Opciones {
                   </div>
                   <div class="form-group">
                     <button class="btn btn-primary" [disabled]="!puedeEmbotellar()" (click)="embotellar()" style="margin-bottom:2px">
-                      Embotellar
+                      Embotellar ahora
+                    </button>
+                  </div>
+                </div>
+                <!-- La tarea se ejecuta con el stock que haya en ese momento: si falta, queda en ERROR con el motivo. -->
+                <div class="form-row" style="align-items:end; margin-top:8px">
+                  <div class="form-group">
+                    <label>O programar para</label>
+                    <input type="datetime-local" [(ngModel)]="fechaProgramada" style="max-width:220px">
+                  </div>
+                  <div class="form-group">
+                    <button class="btn btn-secondary" [disabled]="!puedeEmbotellar() || !fechaProgramada" (click)="programar()" style="margin-bottom:2px">
+                      Programar
                     </button>
                   </div>
                 </div>
@@ -139,6 +152,12 @@ interface Opciones {
           }
         }
 
+        @if (programada()) {
+          <div style="background:#e3f2fd; padding:16px; border-radius:8px; margin-top:16px">
+            Embotellado de <strong>{{ programada()!.cantidadBotellas }} botellas</strong> programado para el
+            {{ programada()!.fechaProgramada | date:'dd/MM/yyyy HH:mm' }} · <a routerLink="/tareas">Ver tareas</a>
+          </div>
+        }
         @if (resultado()) {
           <div style="background:#e3f2fd; padding:16px; border-radius:8px; margin-top:16px">
             Embotellado completado: <strong>{{ resultado()!.cantidad }} botellas</strong> creadas (ID #{{ resultado()!.id }})
@@ -158,6 +177,8 @@ export class EmbotellarComponent implements OnInit {
   vinos = signal<Vino[]>([]);
   opciones = signal<Opciones | null>(null);
   resultado = signal<any>(null);
+  programada = signal<{ cantidadBotellas: number; fechaProgramada: string } | null>(null);
+  fechaProgramada: string | null = null;
   error = signal<string | null>(null);
 
   vinoSeleccionado: number | null = null;
@@ -254,8 +275,29 @@ export class EmbotellarComponent implements OnInit {
       // El backend responde con ProblemDetail: stock insuficiente, etiqueta en la posición equivocada…
       error: err => {
         this.resultado.set(null);
-        this.error.set(err.error?.detail ?? 'No se pudo embotellar');
+        this.error.set(mensajeError(err, 'No se pudo embotellar'));
       }
+    });
+  }
+
+  /** Crea una tarea EMBOTELLADO con lo elegido; el planificador la ejecuta a su hora. */
+  programar() {
+    const body = {
+      tipo: 'EMBOTELLADO',
+      fechaProgramada: this.fechaProgramada,
+      barricaId: this.barricaSeleccionada!.barrica.id,
+      vinoId: this.vinoSeleccionado,
+      cantidadBotellas: this.cantidadBotellas,
+      litrosPorBotella: this.tamanoSeleccionado!.litrosPorBotella,
+      corchoId: this.corchoId,
+      canulaId: this.canulaId,
+      etiquetaDelanteraId: this.etiquetaDelanteraId,
+      etiquetaTraseraId: this.etiquetaTraseraId
+    };
+    this.error.set(null);
+    this.api.post<{ cantidadBotellas: number; fechaProgramada: string }>('tareas', body).subscribe({
+      next: t => { this.resultado.set(null); this.programada.set(t); },
+      error: err => { this.programada.set(null); this.error.set(mensajeError(err, 'No se pudo programar el embotellado')); }
     });
   }
 
@@ -269,5 +311,6 @@ export class EmbotellarComponent implements OnInit {
     this.maxEfectivo.set(null);
     this.limitadoPor.set(null);
     this.resultado.set(null);
+    this.programada.set(null);
   }
 }

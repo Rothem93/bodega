@@ -176,11 +176,11 @@ Todas como componentes standalone con signals, igual que las existentes, y enlaz
 - Accesos rápidos: botones "Vender" y "Ventas" en el listado de botellas y "Vender" en el escáner cuando el código es de una botella (`/ventas?botellaId=N&nueva=1`).
 - De paso: la barra de navegación ya no ensancha la página en pantallas medianas (los enlaces tienen scroll propio).
 
-### 3.2 Tareas (`/tareas`)
-- Listado con chips de estado (PENDIENTE, EN_PROCESO, COMPLETADA, ERROR, CANCELADA) y `errorDetalle` visible.
-- Formulario dinámico según tipo: campos de barrica para VACIADO/LLENADO/LIMPIADO/QUIMICOS; campos de embotellado reutilizando el asistente de `embotellar`.
-- Acciones "Ejecutar ahora" y "Cancelar" solo en `PENDIENTE`.
-- Desde el asistente de embotellado: opción "Programar" además de "Embotellar ahora".
+### 3.2 Tareas (`/tareas`) — HECHO
+- Listado paginado con chips de estado, filtros de tipo y fechas, botón "Actualizar" (el planificador pasa cada minuto) y `errorDetalle` visible en la fila.
+- Alta para VACIADO, LLENADO (vino y litros opcionales: vacío llena hasta la capacidad), LIMPIADO y QUIMICOS_CONTROLES. Para EMBOTELLADO el formulario remite al asistente, que es quien calcula botellas y materiales.
+- "Ejecutar ahora" y "Cancelar" solo en `PENDIENTE`. Si la operación falla, la tarea vuelve en ERROR (no es un error HTTP) y se muestra su detalle; un 409 (ya no está pendiente) también se muestra.
+- Asistente de embotellado: "Embotellar ahora" o "Programar" con fecha y hora, que crea la tarea EMBOTELLADO con lo elegido. Al ejecutarse se usa el stock de ese momento.
 
 ### 3.3 Catálogo (`/catalogo`)
 - Un componente genérico con pestañas por tipo (uva, vino, barrica, corcho, cánula, etiqueta, producto enológico, material auxiliar): listar, crear, renombrar y borrar.
