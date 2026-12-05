@@ -89,7 +89,7 @@ const NOMBRE_TAREA: Record<string, string> = {
           <h3 class="seccion">Barricas bajo umbral ({{ p.barricasBajoUmbral.length }}) <a routerLink="/barricas">Ver barricas</a></h3>
           <ul class="alertas">
             @for (b of p.barricasBajoUmbral; track b.id) {
-              <li><strong>{{ b.nombre }}</strong>: {{ b.cantidad }} L de {{ b.capacidad }} L (aviso en {{ b.umbralWarning }} L)</li>
+              <li><a routerLink="/barricas" [queryParams]="{ editar: b.id }"><strong>{{ b.nombre }}</strong></a>: {{ b.cantidad }} L de {{ b.capacidad }} L (aviso en {{ b.umbralWarning }} L)</li>
             }
           </ul>
         }
@@ -100,7 +100,7 @@ const NOMBRE_TAREA: Record<string, string> = {
             @for (s of p.stockBajo; track s.tipo + s.id) {
               <li [class.grave]="s.cantidad === 0">
                 <span class="badge badge-{{ s.tipo }}">{{ nombreTipo(s.tipo) }}</span>
-                <a [routerLink]="ruta(s.tipo)"><strong>{{ s.nombre }}</strong></a>:
+                <a [routerLink]="ruta(s.tipo)" [queryParams]="{ editar: s.id }"><strong>{{ s.nombre }}</strong></a>:
                 {{ s.cantidad === 0 ? 'agotado' : s.cantidad + ' uds' }} (aviso en {{ s.umbralWarning }})
               </li>
             }

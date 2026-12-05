@@ -2,6 +2,7 @@ import { Component, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { CommonModule } from '@angular/common';
 import { ApiService, Page } from '../shared/api.service';
+import { editarDesdeUrl } from '../shared/editar-desde-url';
 
 interface Lote {
   id: number; codigo: string; anoCosecha: number; vinedo: string | null;
@@ -84,7 +85,9 @@ export class LoteListComponent implements OnInit {
   editId = 0;
   form = { codigo: '', anoCosecha: new Date().getFullYear(), vinedo: null as string | null, variedad: null as string | null, observaciones: null as string | null, codigoBarras: null as string | null };
 
-  constructor(private api: ApiService) {}
+  constructor(private api: ApiService) {
+    editarDesdeUrl<Lote>('lotes', l => this.openForm(l));
+  }
   ngOnInit() { this.load(0); }
 
   load(page: number) {

@@ -2,6 +2,7 @@ import { Component, OnInit, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { CommonModule } from '@angular/common';
 import { ApiService, Page } from '../shared/api.service';
+import { editarDesdeUrl } from '../shared/editar-desde-url';
 import { CatalogoOpcionesService } from '../shared/catalogo-opciones.service';
 
 interface Canula {
@@ -89,7 +90,9 @@ export class CanulaListComponent implements OnInit {
   editId = 0;
   form = { nombre: '', cantidad: 0, umbralWarning: null as number | null, tipoCanulaId: null as number | null, codigoBarras: null as string | null };
 
-  constructor(private api: ApiService) {}
+  constructor(private api: ApiService) {
+    editarDesdeUrl<Canula>('canulas', c => this.openForm(c));
+  }
   ngOnInit() { this.load(0); }
 
   load(page: number) {

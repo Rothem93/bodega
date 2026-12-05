@@ -1,7 +1,7 @@
 import { Component, OnInit, signal, computed } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { CommonModule } from '@angular/common';
-import { RouterLink } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import { ApiService, Page, mensajeError } from '../shared/api.service';
 
 interface Vino { id: number; nombre: string; }
@@ -193,10 +193,13 @@ export class EmbotellarComponent implements OnInit {
   maxEfectivo = signal<number | null>(null);
   limitadoPor = signal<string | null>(null);
 
-  constructor(private api: ApiService) {}
+  constructor(private api: ApiService, private route: ActivatedRoute) {}
 
   ngOnInit() {
     this.api.getPage<Vino>('vinos', 0, 1000).subscribe(p => this.vinos.set(p.content));
+    // ?vinoId=N (desde el escáner) entra con el vino elegido.
+    const vinoId = Number(this.route.snapshot.queryParamMap.get('vinoId'));
+    if (vinoId) { this.vinoSeleccionado = vinoId; this.cargarOpciones(vinoId); }
   }
 
   cargarOpciones(vinoId: number | null) {

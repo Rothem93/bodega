@@ -68,6 +68,7 @@ Convenciones:
 - `auth/`: el token JWT se guarda en el cliente y `auth.interceptor.ts` lo añade a cada petición.
 - El escáner usa `html5-qrcode` (import dinámico), acepta `?codigo=` y redirige según `tipo` con el mapa `RUTA_POR_TIPO` de `shared/rutas.ts`; al añadir una entidad escaneable hay que añadir su valor a `TipoCodigo`, conectar su servicio al registro y tocar ese mapa y el `switch` de `EscaneoController`.
 - Hay pantallas para las entidades de inventario, embotellar (que también programa tareas EMBOTELLADO), ventas, tareas, catálogo y panel de inicio.
+- Enlaces entre pantallas por query params: `?editar=ID` abre la ficha (formulario) de cualquier listado vía `editarDesdeUrl` en su constructor; `/scanner?codigo=`, `/tareas?estado=` y `?nueva=1&barricaId=`, `/ventas?botellaId=&nueva=1`, `/embotellar?vinoId=`.
 - Los desplegables de tipos se leen con `CatalogoOpcionesService.opciones(ruta)` (caché compartida por catálogo), no con llamadas propias a `/api/catalogo`.
 - `ApiService.getPage/get` aceptan un objeto de filtros (los vacíos no se envían) y `mensajeError(err)` extrae el `detail` y los `errores` del `ProblemDetail` del backend para mostrarlos en los formularios.
 

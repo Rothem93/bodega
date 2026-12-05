@@ -194,9 +194,9 @@ Todas como componentes standalone con signals, igual que las existentes, y enlaz
 - Enlaces a `/tareas?estado=ERROR` y `?estado=PENDIENTE`, que abren la pantalla de tareas ya filtrada.
 - `shared/rutas.ts` reúne la pantalla de cada tipo de entidad (la usan el escáner y el panel).
 
-### 3.5 Escáner: ir a la ficha, no al listado
-- **Problema**: `scanner.component.ts` (`irADetalle`) navega al listado de la entidad, no a la ficha del elemento escaneado.
-- **Cambio**: rutas de detalle `/barricas/:id`, `/botellas/:id`… (o abrir el formulario de edición con el `id`) y acciones contextuales: barrica → programar tarea; botella → vender; vino → embotellar.
+### 3.5 Escáner: ir a la ficha, no al listado — HECHO
+- "Ver ficha" abre el listado con `?editar=ID`, que carga ese elemento y abre su formulario de edición (`shared/editar-desde-url.ts`, usado por los nueve listados). Se optó por el formulario en vez de rutas `/:id` nuevas para no duplicar pantallas. El panel enlaza igual los materiales y barricas de sus alertas.
+- Acciones según lo escaneado: botella → "Vender" (`/ventas?botellaId=N&nueva=1`), barrica → "Programar tarea" (`/tareas?nueva=1&barricaId=N`), vino → "Embotellar" (`/embotellar?vinoId=N`, con el vino y, si solo hay una, la barrica ya elegidos).
 
 ---
 

@@ -2,6 +2,7 @@ import { Component, OnInit, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { CommonModule } from '@angular/common';
 import { ApiService, Page } from '../shared/api.service';
+import { editarDesdeUrl } from '../shared/editar-desde-url';
 import { CatalogoOpcionesService } from '../shared/catalogo-opciones.service';
 
 interface Barrica {
@@ -140,7 +141,9 @@ export class BarricaListComponent implements OnInit {
   form: BarricaForm = { ...FORM_VACIO };
   vinos = signal<Vino[]>([]);
 
-  constructor(private api: ApiService) {}
+  constructor(private api: ApiService) {
+    editarDesdeUrl<Barrica>('barricas', b => this.openForm(b));
+  }
 
   ngOnInit() {
     this.load(0);

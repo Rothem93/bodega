@@ -51,10 +51,13 @@ declare const Html5Qrcode: any;
               <strong style="margin-left: 8px; font-size: 18px">{{ resultado()!.nombre }}</strong>
             </div>
             <div style="display:flex; gap:8px">
-              @if (resultado()!.tipo === 'botella') {
-                <button class="btn btn-success btn-sm" (click)="vender()">Vender</button>
+              <!-- Acción habitual según lo escaneado, además de abrir su ficha. -->
+              @switch (resultado()!.tipo) {
+                @case ('botella') { <button class="btn btn-success btn-sm" (click)="vender()">Vender</button> }
+                @case ('barrica') { <button class="btn btn-success btn-sm" (click)="programarTarea()">Programar tarea</button> }
+                @case ('vino') { <button class="btn btn-success btn-sm" (click)="embotellar()">Embotellar</button> }
               }
-              <button class="btn btn-primary btn-sm" (click)="irADetalle()">Ver detalle</button>
+              <button class="btn btn-primary btn-sm" (click)="irADetalle()">Ver ficha</button>
             </div>
           </div>
           <div style="margin-top: 12px">
@@ -131,12 +134,23 @@ export class ScannerComponent implements OnInit, OnDestroy {
   irADetalle() {
     const r = this.resultado();
     if (!r) return;
-    this.router.navigate([RUTA_POR_TIPO[r.tipo] || '/']);
+    // El listado abre el formulario del elemento con ?editar=ID.
+    this.router.navigate([RUTA_POR_TIPO[r.tipo] || '/'], { queryParams: { editar: r.id } });
   }
 
   vender() {
     const r = this.resultado();
     if (r) this.router.navigate(['/ventas'], { queryParams: { botellaId: r.id, nueva: 1 } });
+  }
+
+  programarTarea() {
+    const r = this.resultado();
+    if (r) this.router.navigate(['/tareas'], { queryParams: { nueva: 1, barricaId: r.id } });
+  }
+
+  embotellar() {
+    const r = this.resultado();
+    if (r) this.router.navigate(['/embotellar'], { queryParams: { vinoId: r.id } });
   }
 
   ngOnDestroy() {

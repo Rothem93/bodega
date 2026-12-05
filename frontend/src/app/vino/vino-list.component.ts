@@ -2,6 +2,7 @@ import { Component, OnInit, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { CommonModule } from '@angular/common';
 import { ApiService, Page } from '../shared/api.service';
+import { editarDesdeUrl } from '../shared/editar-desde-url';
 import { CatalogoOpcionesService, Opcion } from '../shared/catalogo-opciones.service';
 
 interface Vino {
@@ -116,7 +117,9 @@ export class VinoListComponent implements OnInit {
   readonly tiposVino = this.catalogo.opciones('tipos-vino');
   lotes = signal<Lote[]>([]);
 
-  constructor(private api: ApiService) {}
+  constructor(private api: ApiService) {
+    editarDesdeUrl<Vino>('vinos', v => this.openForm(v));
+  }
 
   ngOnInit() {
     this.load(0);

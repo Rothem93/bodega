@@ -3,6 +3,7 @@ import { FormsModule } from '@angular/forms';
 import { CommonModule } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { ApiService, Page } from '../shared/api.service';
+import { editarDesdeUrl } from '../shared/editar-desde-url';
 
 interface Botella {
   id: number; fechaEmbotellado: string | null; fechaParaVenta: string | null;
@@ -93,7 +94,9 @@ export class BotellaListComponent implements OnInit {
   editId = 0;
   form: any = this.emptyForm();
 
-  constructor(private api: ApiService) {}
+  constructor(private api: ApiService) {
+    editarDesdeUrl<Botella>('botellas', b => this.openForm(b));
+  }
   ngOnInit() { this.load(0); }
 
   emptyForm() {
