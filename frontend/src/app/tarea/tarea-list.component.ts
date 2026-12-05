@@ -1,7 +1,7 @@
 import { Component, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { CommonModule } from '@angular/common';
-import { RouterLink } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import { ApiService, Page, mensajeError } from '../shared/api.service';
 
 type Estado = 'PENDIENTE' | 'EN_PROCESO' | 'COMPLETADA' | 'ERROR' | 'CANCELADA';
@@ -189,9 +189,12 @@ export class TareaListComponent implements OnInit {
   errorForm = signal<string | null>(null);
   form: TareaForm = this.formVacio();
 
-  constructor(private api: ApiService) {}
+  constructor(private api: ApiService, private route: ActivatedRoute) {}
 
   ngOnInit() {
+    // /tareas?estado=ERROR abre ya filtrado (enlaces del panel).
+    const estado = this.route.snapshot.queryParamMap.get('estado') as Estado | null;
+    if (estado && ESTADOS.includes(estado)) this.estado = estado;
     this.load(0);
     this.cargarBarricas();
     this.api.getPage<Vino>('vinos', 0, 1000).subscribe(p => this.vinos.set(p.content));

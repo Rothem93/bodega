@@ -188,8 +188,11 @@ Todas como componentes standalone con signals, igual que las existentes, y enlaz
 - Los formularios de barricas, corchos, cánulas, etiquetas, productos enológicos y materiales auxiliares tienen ahora desplegable y columna de tipo (antes no se podía fijar); vinos usa el mismo servicio. Las botellas no, porque sus tipos los copia el embotellado.
 - Pendiente: el backend admite nombres repetidos dentro de un catálogo.
 
-### 3.4 Panel de inicio (`/panel`)
-- Alertas de la Fase 2.2. Mantener el escáner como acceso destacado.
+### 3.4 Panel de inicio (`/panel`) — HECHO
+- Es la ruta por defecto (también tras el login). Arriba, acceso destacado al escáner y un campo de código manual que abre `/scanner?codigo=…` ya buscando.
+- Alertas de `GET /api/panel` por secciones: tareas con error (con su detalle), pendientes hasta hoy (marcando las vencidas), barricas bajo umbral, materiales con poco stock (agotados en rojo, con enlace a su pantalla) y productos caducados o por caducar. Sin alertas, un mensaje de "todo en orden".
+- Enlaces a `/tareas?estado=ERROR` y `?estado=PENDIENTE`, que abren la pantalla de tareas ya filtrada.
+- `shared/rutas.ts` reúne la pantalla de cada tipo de entidad (la usan el escáner y el panel).
 
 ### 3.5 Escáner: ir a la ficha, no al listado
 - **Problema**: `scanner.component.ts` (`irADetalle`) navega al listado de la entidad, no a la ficha del elemento escaneado.

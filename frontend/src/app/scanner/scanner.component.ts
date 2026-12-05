@@ -1,8 +1,9 @@
-import { Component, OnDestroy, signal } from '@angular/core';
+import { Component, OnDestroy, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { CommonModule } from '@angular/common';
 import { ApiService } from '../shared/api.service';
-import { Router } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
+import { RUTA_POR_TIPO } from '../shared/rutas';
 
 declare const Html5Qrcode: any;
 
@@ -64,14 +65,20 @@ declare const Html5Qrcode: any;
     </div>
   `
 })
-export class ScannerComponent implements OnDestroy {
+export class ScannerComponent implements OnInit, OnDestroy {
   scanning = signal(false);
   manualCode = '';
   error = signal('');
   resultado = signal<{ tipo: string; id: number; nombre: string; detalle: unknown } | null>(null);
   private html5Qrcode: any = null;
 
-  constructor(private api: ApiService, private router: Router) {}
+  constructor(private api: ApiService, private router: Router, private route: ActivatedRoute) {}
+
+  /** /scanner?codigo=X busca directamente (lo usa el código manual del panel). */
+  ngOnInit() {
+    const codigo = this.route.snapshot.queryParamMap.get('codigo');
+    if (codigo) this.buscar(codigo);
+  }
 
   async startScanner() {
     this.scanning.set(true);
@@ -124,18 +131,7 @@ export class ScannerComponent implements OnDestroy {
   irADetalle() {
     const r = this.resultado();
     if (!r) return;
-    const rutas: Record<string, string> = {
-      barrica: '/barricas',
-      botella: '/botellas',
-      corcho: '/corchos',
-      canula: '/canulas',
-      etiqueta: '/etiquetas',
-      vino: '/vinos',
-      lote: '/lotes',
-      material_auxiliar: '/materiales-auxiliares',
-      producto_enologico: '/productos-enologicos'
-    };
-    this.router.navigate([rutas[r.tipo] || '/']);
+    this.router.navigate([RUTA_POR_TIPO[r.tipo] || '/']);
   }
 
   vender() {

@@ -13,6 +13,7 @@ import { AuthService } from '../auth/auth.service';
         @if (menuOpen()) { ✕ } @else { ☰ }
       </button>
       <div class="nav-links" [class.open]="menuOpen()">
+        <a routerLink="/panel" routerLinkActive="active" (click)="menuOpen.set(false)">Inicio</a>
         <a routerLink="/scanner" routerLinkActive="active" (click)="menuOpen.set(false)">Scanner</a>
         <a routerLink="/embotellar" routerLinkActive="active" (click)="menuOpen.set(false)">Embotellar</a>
         <a routerLink="/ventas" routerLinkActive="active" (click)="menuOpen.set(false)">Ventas</a>

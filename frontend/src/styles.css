@@ -126,6 +126,8 @@ input:focus, select:focus, textarea:focus {
 .badge-etiqueta { background: #fce4ec; color: #c62828; }
 .badge-lote { background: #f1f8e9; color: #558b2f; }
 .badge-vino { background: #fbe9e7; color: #bf360c; }
+.badge-material_auxiliar { background: #eceff1; color: #455a64; }
+.badge-producto_enologico { background: #e0f2f1; color: #00695c; }
 
 .scanner-region {
   border: 3px dashed #6b2fa0;

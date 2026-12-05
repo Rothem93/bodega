@@ -1,0 +1,172 @@
+import { Component, OnInit, computed, signal } from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import { CommonModule } from '@angular/common';
+import { Router, RouterLink } from '@angular/router';
+import { ApiService, mensajeError } from '../shared/api.service';
+import { NOMBRE_POR_TIPO, RUTA_POR_TIPO } from '../shared/rutas';
+
+interface Barrica { id: number; nombre: string; cantidad: number; capacidad: number; umbralWarning: number; }
+interface StockBajo { tipo: string; id: number; nombre: string; cantidad: number; umbralWarning: number; }
+interface Producto { id: number; nombre: string; cantidad: number; fechaCaducidad: string; }
+interface Tarea {
+  id: number; tipo: string; fechaProgramada: string; barricaId: number | null;
+  observaciones: string | null; errorDetalle: string | null;
+}
+interface Panel {
+  fecha: string;
+  barricasBajoUmbral: Barrica[];
+  stockBajo: StockBajo[];
+  productosCaducados: Producto[];
+  productosPorCaducar: Producto[];
+  tareasConError: Tarea[];
+  totalTareasConError: number;
+  tareasPendientesHoy: Tarea[];
+}
+
+const NOMBRE_TAREA: Record<string, string> = {
+  VACIADO: 'Vaciado', LLENADO: 'Llenado', LIMPIADO: 'Limpieza', QUIMICOS_CONTROLES: 'Químicos / controles', EMBOTELLADO: 'Embotellado'
+};
+
+/** Pantalla de inicio: acceso al escáner y alertas de GET /api/panel. */
+@Component({
+  selector: 'app-panel',
+  standalone: true,
+  imports: [FormsModule, CommonModule, RouterLink],
+  template: `
+    <!-- El escáner sigue siendo la entrada principal: queda arriba y con el código manual a mano. -->
+    <div class="card" style="display:flex; gap:12px; align-items:center; flex-wrap:wrap; border-left:4px solid #6b2fa0">
+      <a class="btn btn-primary" routerLink="/scanner" style="text-decoration:none; font-size:16px; padding:12px 20px">📷 Escanear</a>
+      <form (ngSubmit)="buscar()" style="display:flex; gap:8px; flex:1; min-width:240px">
+        <input [(ngModel)]="codigo" name="codigo" placeholder="…o escribe un código de barras">
+        <button type="submit" class="btn btn-secondary" [disabled]="!codigo.trim()">Buscar</button>
+      </form>
+    </div>
+
+    <div class="card">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px">
+        <h2>Alertas</h2>
+        <button class="btn btn-secondary btn-sm" (click)="cargar()">Actualizar</button>
+      </div>
+      @if (error()) { <div class="alert alert-error">{{ error() }}</div> }
+
+      @if (panel(); as p) {
+        @if (totalAlertas() === 0) {
+          <div class="alert alert-success">Todo en orden: sin stock bajo, caducidades ni tareas pendientes para hoy.</div>
+        }
+
+        @if (p.tareasConError.length) {
+          <h3 class="seccion">
+            Tareas con error ({{ p.totalTareasConError }})
+            <a [routerLink]="['/tareas']" [queryParams]="{ estado: 'ERROR' }">Ver todas</a>
+          </h3>
+          <ul class="alertas">
+            @for (t of p.tareasConError; track t.id) {
+              <li class="grave">
+                <strong>{{ nombreTarea(t.tipo) }}</strong> del {{ t.fechaProgramada | date:'dd/MM/yyyy HH:mm' }}
+                <div class="detalle">{{ t.errorDetalle ?? 'Sin detalle' }}</div>
+              </li>
+            }
+          </ul>
+        }
+
+        @if (p.tareasPendientesHoy.length) {
+          <h3 class="seccion">
+            Tareas pendientes hasta hoy ({{ p.tareasPendientesHoy.length }})
+            <a [routerLink]="['/tareas']" [queryParams]="{ estado: 'PENDIENTE' }">Ver tareas</a>
+          </h3>
+          <ul class="alertas">
+            @for (t of p.tareasPendientesHoy; track t.id) {
+              <li [class.grave]="vencida(t)">
+                <strong>{{ nombreTarea(t.tipo) }}</strong> · {{ t.fechaProgramada | date:'dd/MM/yyyy HH:mm' }}
+                @if (vencida(t)) { <span class="etiqueta-roja">vencida</span> }
+                @if (t.observaciones) { <div class="detalle">{{ t.observaciones }}</div> }
+              </li>
+            }
+          </ul>
+        }
+
+        @if (p.barricasBajoUmbral.length) {
+          <h3 class="seccion">Barricas bajo umbral ({{ p.barricasBajoUmbral.length }}) <a routerLink="/barricas">Ver barricas</a></h3>
+          <ul class="alertas">
+            @for (b of p.barricasBajoUmbral; track b.id) {
+              <li><strong>{{ b.nombre }}</strong>: {{ b.cantidad }} L de {{ b.capacidad }} L (aviso en {{ b.umbralWarning }} L)</li>
+            }
+          </ul>
+        }
+
+        @if (p.stockBajo.length) {
+          <h3 class="seccion">Materiales con poco stock ({{ p.stockBajo.length }})</h3>
+          <ul class="alertas">
+            @for (s of p.stockBajo; track s.tipo + s.id) {
+              <li [class.grave]="s.cantidad === 0">
+                <span class="badge badge-{{ s.tipo }}">{{ nombreTipo(s.tipo) }}</span>
+                <a [routerLink]="ruta(s.tipo)"><strong>{{ s.nombre }}</strong></a>:
+                {{ s.cantidad === 0 ? 'agotado' : s.cantidad + ' uds' }} (aviso en {{ s.umbralWarning }})
+              </li>
+            }
+          </ul>
+        }
+
+        @if (p.productosCaducados.length || p.productosPorCaducar.length) {
+          <h3 class="seccion">Productos enológicos <a routerLink="/productos-enologicos">Ver productos</a></h3>
+          <ul class="alertas">
+            @for (pr of p.productosCaducados; track pr.id) {
+              <li class="grave"><strong>{{ pr.nombre }}</strong>: caducado el {{ pr.fechaCaducidad | date:'dd/MM/yyyy' }}</li>
+            }
+            @for (pr of p.productosPorCaducar; track pr.id) {
+              <li><strong>{{ pr.nombre }}</strong>: caduca el {{ pr.fechaCaducidad | date:'dd/MM/yyyy' }}</li>
+            }
+          </ul>
+        }
+      } @else if (!error()) {
+        <p style="color:#888">Cargando…</p>
+      }
+    </div>
+  `,
+  styles: [`
+    .seccion { font-size: 15px; margin: 16px 0 8px; display: flex; gap: 12px; align-items: baseline; }
+    .seccion a { font-size: 13px; font-weight: normal; color: #6b2fa0; }
+    .alertas { list-style: none; display: flex; flex-direction: column; gap: 6px; }
+    .alertas li { padding: 8px 12px; border-radius: 6px; background: #fff8e1; border-left: 3px solid #f9a825; }
+    .alertas li.grave { background: #ffebee; border-left-color: #c62828; }
+    .alertas a { color: inherit; }
+    .detalle { color: #666; font-size: 13px; margin-top: 2px; }
+    .etiqueta-roja { color: #c62828; font-size: 12px; font-weight: 600; margin-left: 6px; }
+  `]
+})
+export class PanelComponent implements OnInit {
+  panel = signal<Panel | null>(null);
+  error = signal<string | null>(null);
+  codigo = '';
+
+  totalAlertas = computed(() => {
+    const p = this.panel();
+    if (!p) return 0;
+    return p.tareasConError.length + p.tareasPendientesHoy.length + p.barricasBajoUmbral.length
+      + p.stockBajo.length + p.productosCaducados.length + p.productosPorCaducar.length;
+  });
+
+  constructor(private api: ApiService, private router: Router) {}
+
+  ngOnInit() { this.cargar(); }
+
+  cargar() {
+    this.error.set(null);
+    this.api.get<Panel>('panel').subscribe({
+      next: p => this.panel.set(p),
+      error: err => this.error.set(mensajeError(err, 'No se pudieron cargar las alertas'))
+    });
+  }
+
+  buscar() {
+    this.router.navigate(['/scanner'], { queryParams: { codigo: this.codigo.trim() } });
+  }
+
+  vencida(t: Tarea): boolean {
+    return new Date(t.fechaProgramada).getTime() < Date.now();
+  }
+
+  nombreTarea(tipo: string): string { return NOMBRE_TAREA[tipo] ?? tipo; }
+  nombreTipo(tipo: string): string { return NOMBRE_POR_TIPO[tipo] ?? tipo; }
+  ruta(tipo: string): string { return RUTA_POR_TIPO[tipo] ?? '/'; }
+}

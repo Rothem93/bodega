@@ -8,7 +8,8 @@ export const routes: Routes = [
     loadComponent: () => import('./layout/layout.component').then(m => m.LayoutComponent),
     canActivate: [authGuard],
     children: [
-      { path: '', redirectTo: 'scanner', pathMatch: 'full' },
+      { path: '', redirectTo: 'panel', pathMatch: 'full' },
+      { path: 'panel', loadComponent: () => import('./panel/panel.component').then(m => m.PanelComponent) },
       { path: 'scanner', loadComponent: () => import('./scanner/scanner.component').then(m => m.ScannerComponent) },
       { path: 'barricas', loadComponent: () => import('./barrica/barrica-list.component').then(m => m.BarricaListComponent) },
       { path: 'botellas', loadComponent: () => import('./botella/botella-list.component').then(m => m.BotellaListComponent) },
