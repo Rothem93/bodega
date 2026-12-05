@@ -1,0 +1,123 @@
+import { Component, OnInit, signal } from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import { CommonModule } from '@angular/common';
+import { ApiService, Page } from '../shared/api.service';
+
+interface ProductoEnologico {
+  id: number; nombre: string; cantidad: number; fechaCaducidad: string | null;
+  umbralWarning: number | null; tipoProductoEnologicoId: number | null; codigoBarras: string | null;
+}
+
+@Component({
+  selector: 'app-producto-enologico-list',
+  standalone: true,
+  imports: [FormsModule, CommonModule],
+  template: `
+    <div class="card">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px">
+        <h2>Productos Enológicos</h2>
+        <button class="btn btn-primary" (click)="openForm()">+ Nuevo Producto</button>
+      </div>
+      <div class="table-responsive"><table>
+        <thead><tr><th>Nombre</th><th>Cantidad</th><th>Caducidad</th><th>Umbral</th><th>Cód. Barras</th><th>Acciones</th></tr></thead>
+        <tbody>
+          @for (p of items(); track p.id) {
+            <tr>
+              <td>{{ p.nombre }}</td>
+              <td [style.color]="p.umbralWarning && p.cantidad <= p.umbralWarning ? '#c62828' : ''">{{ p.cantidad }}</td>
+              <td [style.color]="esCaducado(p.fechaCaducidad) ? '#c62828' : esProximoACaducar(p.fechaCaducidad) ? '#e65100' : ''">
+                {{ p.fechaCaducidad ?? '-' }}
+              </td>
+              <td>{{ p.umbralWarning ?? '-' }}</td>
+              <td><code>{{ p.codigoBarras ?? '-' }}</code></td>
+              <td>
+                <button class="btn btn-secondary btn-sm" (click)="openForm(p)">Editar</button>
+                <button class="btn btn-danger btn-sm" (click)="eliminar(p.id)" style="margin-left:4px">Eliminar</button>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table></div>
+      @if (page() && page()!.totalPages > 1) {
+        <div style="display:flex; justify-content:center; gap:8px; margin-top:16px">
+          <button class="btn btn-secondary btn-sm" [disabled]="currentPage() === 0" (click)="load(currentPage() - 1)">Anterior</button>
+          <span style="padding:4px 8px">{{ currentPage() + 1 }} / {{ page()!.totalPages }}</span>
+          <button class="btn btn-secondary btn-sm" [disabled]="currentPage() >= page()!.totalPages - 1" (click)="load(currentPage() + 1)">Siguiente</button>
+        </div>
+      }
+    </div>
+
+    @if (showForm()) {
+      <div class="modal-overlay" (click)="closeForm()">
+        <div class="modal-content" (click)="$event.stopPropagation()">
+          <div class="modal-header">
+            <h3>{{ editing() ? 'Editar' : 'Nuevo' }} Producto Enológico</h3>
+            <button class="modal-close" (click)="closeForm()">&times;</button>
+          </div>
+          <form (ngSubmit)="guardar()">
+            <div class="form-row">
+              <div class="form-group"><label>Nombre *</label><input [(ngModel)]="form.nombre" name="nombre" required></div>
+              <div class="form-group"><label>Código de Barras</label><input [(ngModel)]="form.codigoBarras" name="codigoBarras"></div>
+            </div>
+            <div class="form-row">
+              <div class="form-group"><label>Cantidad *</label><input type="number" [(ngModel)]="form.cantidad" name="cantidad" required></div>
+              <div class="form-group"><label>Umbral Warning</label><input type="number" [(ngModel)]="form.umbralWarning" name="umbralWarning"></div>
+            </div>
+            <div class="form-row">
+              <div class="form-group"><label>Fecha Caducidad</label><input type="date" [(ngModel)]="form.fechaCaducidad" name="fechaCaducidad"></div>
+            </div>
+            <div style="display:flex; gap:8px; margin-top:16px">
+              <button type="submit" class="btn btn-primary">Guardar</button>
+              <button type="button" class="btn btn-secondary" (click)="closeForm()">Cancelar</button>
+            </div>
+          </form>
+        </div>
+      </div>
+    }
+  `
+})
+export class ProductoEnologicoListComponent implements OnInit {
+  items = signal<ProductoEnologico[]>([]);
+  page = signal<Page<ProductoEnologico> | null>(null);
+  currentPage = signal(0);
+  showForm = signal(false);
+  editing = signal(false);
+  editId = 0;
+  form = { nombre: '', cantidad: 0, fechaCaducidad: null as string | null, umbralWarning: null as number | null, tipoProductoEnologicoId: null as number | null, codigoBarras: null as string | null };
+
+  constructor(private api: ApiService) {}
+  ngOnInit() { this.load(0); }
+
+  load(page: number) {
+    this.api.getPage<ProductoEnologico>('productos-enologicos', page).subscribe(p => { this.page.set(p); this.items.set(p.content); this.currentPage.set(p.number); });
+  }
+
+  openForm(p?: ProductoEnologico) {
+    if (p) { this.editing.set(true); this.editId = p.id; this.form = { nombre: p.nombre, cantidad: p.cantidad, fechaCaducidad: p.fechaCaducidad, umbralWarning: p.umbralWarning, tipoProductoEnologicoId: p.tipoProductoEnologicoId, codigoBarras: p.codigoBarras }; }
+    else { this.editing.set(false); this.form = { nombre: '', cantidad: 0, fechaCaducidad: null, umbralWarning: null, tipoProductoEnologicoId: null, codigoBarras: null }; }
+    this.showForm.set(true);
+  }
+
+  closeForm() { this.showForm.set(false); }
+
+  guardar() {
+    const obs = this.editing() ? this.api.put<ProductoEnologico>(`productos-enologicos/${this.editId}`, this.form) : this.api.post<ProductoEnologico>('productos-enologicos', this.form);
+    obs.subscribe(() => { this.closeForm(); this.load(this.currentPage()); });
+  }
+
+  eliminar(id: number) { if (confirm('Eliminar?')) this.api.delete(`productos-enologicos/${id}`).subscribe(() => this.load(this.currentPage())); }
+
+  esCaducado(fecha: string | null): boolean {
+    if (!fecha) return false;
+    return new Date(fecha) < new Date();
+  }
+
+  esProximoACaducar(fecha: string | null): boolean {
+    if (!fecha) return false;
+    const d = new Date(fecha);
+    const hoy = new Date();
+    const limite = new Date();
+    limite.setDate(limite.getDate() + 30);
+    return d >= hoy && d <= limite;
+  }
+}

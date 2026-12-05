@@ -1,0 +1,8 @@
+# Solo para tests: classpath:/config/application.yml se carga después de application.yml y lo sobrescribe.
+# Valores ficticios, no son credenciales reales de ningún entorno.
+bodega:
+  jwt:
+    secret: secreto-solo-para-tests-no-usar-en-ningun-entorno
+  admin:
+    username: admin
+    password: admin

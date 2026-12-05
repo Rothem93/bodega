@@ -1,0 +1,104 @@
+import { Component, signal } from '@angular/core';
+import { RouterOutlet, RouterLink, RouterLinkActive, Router } from '@angular/router';
+import { AuthService } from '../auth/auth.service';
+
+@Component({
+  selector: 'app-layout',
+  standalone: true,
+  imports: [RouterOutlet, RouterLink, RouterLinkActive],
+  template: `
+    <nav class="navbar">
+      <div class="nav-brand">Bodega</div>
+      <button class="nav-toggle" (click)="menuOpen.set(!menuOpen())">
+        @if (menuOpen()) { ✕ } @else { ☰ }
+      </button>
+      <div class="nav-links" [class.open]="menuOpen()">
+        <a routerLink="/scanner" routerLinkActive="active" (click)="menuOpen.set(false)">Scanner</a>
+        <a routerLink="/embotellar" routerLinkActive="active" (click)="menuOpen.set(false)">Embotellar</a>
+        <a routerLink="/barricas" routerLinkActive="active" (click)="menuOpen.set(false)">Barricas</a>
+        <a routerLink="/botellas" routerLinkActive="active" (click)="menuOpen.set(false)">Botellas</a>
+        <a routerLink="/vinos" routerLinkActive="active" (click)="menuOpen.set(false)">Vinos</a>
+        <a routerLink="/corchos" routerLinkActive="active" (click)="menuOpen.set(false)">Corchos</a>
+        <a routerLink="/canulas" routerLinkActive="active" (click)="menuOpen.set(false)">Cánulas</a>
+        <a routerLink="/etiquetas" routerLinkActive="active" (click)="menuOpen.set(false)">Etiquetas</a>
+        <a routerLink="/lotes" routerLinkActive="active" (click)="menuOpen.set(false)">Lotes</a>
+        <a routerLink="/materiales-auxiliares" routerLinkActive="active" (click)="menuOpen.set(false)">Auxiliares</a>
+        <a routerLink="/productos-enologicos" routerLinkActive="active" (click)="menuOpen.set(false)">Enológicos</a>
+        <a class="nav-logout-mobile" (click)="logout()">Salir</a>
+      </div>
+      <button class="btn btn-secondary btn-sm nav-logout-desktop" (click)="logout()">Salir</button>
+    </nav>
+    <div class="container">
+      <router-outlet />
+    </div>
+  `,
+  styles: [`
+    .navbar {
+      display: flex;
+      align-items: center;
+      background: #6b2fa0;
+      color: white;
+      padding: 0 20px;
+      height: 52px;
+      gap: 16px;
+      position: relative;
+    }
+    .nav-brand { font-weight: 700; font-size: 18px; }
+    .nav-toggle {
+      display: none;
+      background: none; border: none; color: white;
+      font-size: 22px; cursor: pointer; margin-left: auto;
+      padding: 4px 8px;
+    }
+    .nav-links { flex: 1; display: flex; gap: 4px; }
+    .nav-links a {
+      color: rgba(255,255,255,0.8);
+      text-decoration: none;
+      padding: 6px 12px;
+      border-radius: 4px;
+      font-size: 14px;
+      transition: background 0.2s;
+      cursor: pointer;
+    }
+    .nav-links a:hover { background: rgba(255,255,255,0.15); color: white; }
+    .nav-links a.active { background: rgba(255,255,255,0.25); color: white; font-weight: 600; }
+    .nav-logout-mobile { display: none; }
+    .nav-logout-desktop { flex-shrink: 0; }
+
+    @media (max-width: 768px) {
+      .nav-toggle { display: block; }
+      .nav-logout-desktop { display: none; }
+      .nav-links {
+        display: none;
+        position: absolute;
+        top: 52px; left: 0; right: 0;
+        background: #6b2fa0;
+        flex-direction: column;
+        padding: 8px 12px 12px;
+        gap: 2px;
+        z-index: 999;
+        box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+      }
+      .nav-links.open { display: flex; }
+      .nav-links a { padding: 10px 16px; font-size: 15px; border-radius: 6px; }
+      .nav-logout-mobile {
+        display: block;
+        margin-top: 8px;
+        border-top: 1px solid rgba(255,255,255,0.2);
+        padding-top: 12px !important;
+        color: rgba(255,255,255,0.7) !important;
+      }
+    }
+  `]
+})
+export class LayoutComponent {
+  menuOpen = signal(false);
+
+  constructor(private auth: AuthService, private router: Router) {}
+
+  logout() {
+    this.menuOpen.set(false);
+    this.auth.logout();
+    this.router.navigate(['/login']);
+  }
+}

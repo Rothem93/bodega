@@ -1,0 +1,163 @@
+package com.molinero.bodega.barrica.application;
+
+import com.molinero.bodega.codigobarras.CodigoBarrasService;
+import com.molinero.bodega.codigobarras.TipoCodigo;
+import com.molinero.bodega.barrica.BarricaRequest;
+import com.molinero.bodega.barrica.BarricaResponse;
+import com.molinero.bodega.barrica.BarricaService;
+import com.molinero.bodega.barrica.domain.Barrica;
+import com.molinero.bodega.barrica.infrastructure.persistence.BarricaRepository;
+import com.molinero.bodega.vino.VinoService;
+import jakarta.persistence.EntityNotFoundException;
+import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
+import java.util.List;
+
+@Service
+@RequiredArgsConstructor
+public class BarricaServiceImpl implements BarricaService {
+
+    private final BarricaRepository barricaRepository;
+    private final CodigoBarrasService codigos;
+    private final VinoService vinoService;
+
+    @Override
+    public Page<BarricaResponse> findAll(Pageable pageable) {
+        return barricaRepository.findAll(pageable).map(BarricaResponse::from);
+    }
+
+    @Override
+    public BarricaResponse findById(Long id) {
+        return BarricaResponse.from(findEntityById(id));
+    }
+
+    @Override
+    public BarricaResponse findByCodigoBarras(String codigoBarras) {
+        return BarricaResponse.from(barricaRepository.findByCodigoBarras(codigoBarras)
+                .orElseThrow(() -> new EntityNotFoundException("Barrica no encontrada con código de barras: " + codigoBarras)));
+    }
+
+    @Override
+    @Transactional
+    public BarricaResponse create(BarricaRequest request) {
+        var barrica = new Barrica();
+        mapFromRequest(barrica, request);
+        return BarricaResponse.from(registrar(barricaRepository.save(barrica)));
+    }
+
+    @Override
+    @Transactional
+    public BarricaResponse update(Long id, BarricaRequest request) {
+        var barrica = findEntityById(id);
+        mapFromRequest(barrica, request);
+        return BarricaResponse.from(registrar(barricaRepository.save(barrica)));
+    }
+
+    @Override
+    @Transactional
+    public void delete(Long id) {
+        if (!barricaRepository.existsById(id))
+            throw new EntityNotFoundException("Barrica no encontrada: " + id);
+        barricaRepository.deleteById(id); codigos.liberar(TipoCodigo.BARRICA, id);
+    }
+
+    @Override
+    public List<BarricaResponse> findBajoUmbral() {
+        return barricaRepository.findBajoUmbral().stream().map(BarricaResponse::from).toList();
+    }
+
+    @Override
+    public List<BarricaResponse> findByVinoId(Long vinoId) {
+        return barricaRepository.findByVinoIdOrderByNombre(vinoId).stream().map(BarricaResponse::from).toList();
+    }
+
+    @Override
+    @Transactional
+    public void decrementarCantidad(Long id, BigDecimal litros) {
+        var barrica = findEntityById(id);
+        BigDecimal nuevaCantidad = barrica.getCantidad().subtract(litros);
+        if (nuevaCantidad.compareTo(BigDecimal.ZERO) < 0) {
+            throw new IllegalStateException(
+                    "La barrica '%s' no tiene suficiente cantidad (disponible: %s, solicitado: %s)"
+                            .formatted(barrica.getNombre(), barrica.getCantidad(), litros));
+        }
+        barrica.setCantidad(nuevaCantidad);
+        barricaRepository.save(barrica);
+    }
+
+    @Override
+    @Transactional
+    public void vaciar(Long id) {
+        var barrica = findEntityById(id);
+        barrica.setCantidad(BigDecimal.ZERO);
+        barrica.setFechaVaciado(LocalDateTime.now());
+        barrica.setVinoId(null);
+        barricaRepository.save(barrica);
+    }
+
+    @Override
+    @Transactional
+    public void llenar(Long id, BigDecimal cantidad, Long vinoId) {
+        var barrica = findEntityById(id);
+        var vino = vinoService.findById(vinoId); // EntityNotFoundException (404) si no existe
+        // Rellenar con el mismo vino se permite; mezclar dos vinos no.
+        if (barrica.getVinoId() != null && !barrica.getVinoId().equals(vinoId)
+                && barrica.getCantidad().compareTo(BigDecimal.ZERO) > 0) {
+            throw new IllegalStateException("La barrica '%s' contiene otro vino; hay que vaciarla antes de llenarla con '%s'"
+                    .formatted(barrica.getNombre(), vino.nombre()));
+        }
+        if (cantidad.compareTo(barrica.getCapacidad()) > 0) {
+            throw new IllegalStateException(
+                    "La cantidad a llenar (%s) excede la capacidad de la barrica (%s)"
+                            .formatted(cantidad, barrica.getCapacidad()));
+        }
+        barrica.setCantidad(cantidad);
+        barrica.setFechaLlenado(LocalDateTime.now());
+        barrica.setVinoId(vinoId);
+        barricaRepository.save(barrica);
+    }
+
+    @Override
+    @Transactional
+    public void limpiar(Long id) {
+        var barrica = findEntityById(id);
+        barrica.setCantidad(BigDecimal.ZERO);
+        barrica.setFechaVaciado(LocalDateTime.now());
+        barrica.setGraduacion(null);
+        barrica.setVinoId(null);
+        barricaRepository.save(barrica);
+    }
+
+    private Barrica findEntityById(Long id) {
+        return barricaRepository.findById(id)
+                .orElseThrow(() -> new EntityNotFoundException("Barrica no encontrada: " + id));
+    }
+
+    private void mapFromRequest(Barrica barrica, BarricaRequest request) {
+        barrica.setNombre(request.nombre());
+        barrica.setCapacidad(request.capacidad());
+        barrica.setCantidad(request.cantidad());
+        barrica.setFechaLlenado(request.fechaLlenado());
+        barrica.setFechaVaciado(request.fechaVaciado());
+        barrica.setGraduacion(request.graduacion());
+        barrica.setUmbralWarning(request.umbralWarning());
+        barrica.setTipoBarricaId(request.tipoBarricaId());
+        if (request.vinoId() != null) {
+            vinoService.findById(request.vinoId()); // EntityNotFoundException (404) si no existe
+        }
+        barrica.setVinoId(request.vinoId());
+        barrica.setCodigoBarras(codigos.reservar(TipoCodigo.BARRICA, barrica.getId(), request.codigoBarras()));
+    }
+
+    /** Apunta el código de barras de la entidad ya guardada (y con id) en el registro común. */
+    private Barrica registrar(Barrica entidad) {
+        codigos.registrar(TipoCodigo.BARRICA, entidad.getId(), entidad.getCodigoBarras());
+        return entidad;
+    }
+}

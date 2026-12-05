@@ -1,0 +1,74 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## Qué es
+
+Gestión de una bodega de vino: inventario de materiales (corchos, cánulas, etiquetas, productos enológicos, materiales auxiliares), barricas, vinos y lotes, embotellado, ventas y tareas programadas sobre barricas. Backend Spring Boot (raíz) + SPA Angular (`frontend/`). Casi todas las entidades tienen `codigoBarras` y la entrada principal del frontend es un escáner.
+
+## Comandos
+
+Backend (Java 25, Spring Boot 4, Maven wrapper; ejecutar desde la raíz):
+
+```bash
+cp application-local.example.yml application-local.yml   # una vez; credenciales de desarrollo (en .gitignore)
+./mvnw spring-boot:run                       # arranca en :8080 con H2 en memoria
+./mvnw spring-boot:run -Dspring-boot.run.profiles=prod   # PostgreSQL; exige DB_PASSWORD (y DB_URL, DB_USERNAME opcionales)
+./mvnw compile
+./mvnw test                                  # todos los tests (incluye ModularityTests)
+./mvnw test -Dtest=TareaServiceTest          # una clase
+./mvnw test -Dtest=TareaIntegrationTest#programarYEjecutarVaciado   # un método
+```
+
+Frontend (Angular 19, desde `frontend/`):
+
+```bash
+npm install
+npx ng serve      # :4200; el backend solo admite CORS desde http://localhost:4200
+npx ng build
+```
+
+No hay script de tests ni linter configurado en el frontend.
+
+Consola H2 en `http://localhost:8080/h2-console` (JDBC `jdbc:h2:mem:bodega`, usuario `sa`); `SecurityConfig` solo la deja abierta si `spring.h2.console.enabled` es true (en `prod` no). Login de la API: `POST /api/auth/login` con el usuario admin configurado; el resto de `/api/**` exige `Authorization: Bearer <jwt>`.
+
+Credenciales: `application.yml` no lleva secretos. Se leen de `BODEGA_JWT_SECRET` (mínimo 32 caracteres), `BODEGA_ADMIN_USERNAME` (por defecto `admin`) y `BODEGA_ADMIN_PASSWORD`, o de `./application-local.yml` si existe en el directorio de arranque. `JwtProperties` y `AdminProperties` son `@Validated`: si falta un valor o está vacío, la aplicación no arranca. Los tests usan valores ficticios de `src/test/resources/config/application.yml` (admin/admin).
+
+## Arquitectura backend
+
+**Spring Modulith**: cada subpaquete directo de `com.molinero.bodega` es un módulo de aplicación, y `ModularityTests` (`ApplicationModules.verify()`) falla si un módulo accede a paquetes internos de otro. Reglas que se derivan:
+
+- La API pública de un módulo es solo su paquete raíz: interfaz `XxxService` y DTO `XxxRequest` / `XxxResponse` (records, con `XxxResponse.from(entity)`), más enums compartidos (`PosicionEtiqueta`, `TipoTarea`, `EstadoTarea`).
+- Los subpaquetes `domain/` (entidades JPA), `application/` (`XxxServiceImpl`) e `infrastructure/web|persistence/` (controllers, repositorios) son internos. Un módulo nunca importa la entidad ni el repositorio de otro: llama a su `XxxService`.
+- Las relaciones entre módulos son IDs sueltos (`Long barricaId`, `vinoId`, `tipoCorchoId`…), no asociaciones JPA.
+- Clases transversales (`GlobalExceptionHandler`) viven en el paquete raíz.
+
+Módulos de orquestación (no tienen entidad propia, componen otros servicios):
+
+- `accion`: embotellado. `EmbotellarServiceImpl` descuenta litros de la barrica elegida (que debe contener el vino) y una unidad de corcho, cánula y cada etiqueta por botella, y crea la `Botella`, todo en una transacción. `calcularOpciones` lista las barricas del vino con litros y, para cada una, las botellas posibles por tamaño estándar.
+- Relación vino-barrica: `Barrica.vinoId` es el vino que contiene ahora la barrica (un vino puede estar en varias). Lo fija `llenar` (tarea LLENADO, que exige `vinoId`) y lo borran `vaciar` y `limpiar`; `Vino` no guarda barrica.
+- `codigobarras`: registro común `codigo_barras(codigo único, tipo, entidad_id)` que impide repetir un código entre tablas. Cada servicio con `codigoBarras` llama a `CodigoBarrasService.reservar` al mapear la petición (normaliza: vacío pasa a `null`; 409 si otra entidad lo usa), a `registrar` tras guardar y a `liberar` al borrar. Escribir `codigoBarras` directamente con un repositorio deja el registro desfasado.
+- `escaneo`: `GET /api/escaneo/{codigo}` resuelve el código en el registro (`TipoCodigo`) y carga la entidad con su `findById`; devuelve `EscaneoResponse(tipo, id, nombre, detalle)`. El valor de `tipo` (el `TipoCodigo` en minúsculas) lo usa el frontend para navegar.
+- `tarea`: `TareaProgramada` + `TareaScheduler` (`@Scheduled`, intervalo `bodega.scheduler.intervalo-ms`, por defecto 60 s; `@EnableScheduling` en `BodegaApplication`). `TareaServiceImpl.ejecutar` despacha por `TipoTarea` a `BarricaService` o `EmbotellarService`.
+- `catalogo`: tablas de tipos (`TipoUva`, `TipoVino`, `TipoBarrica`…) heredando de `TipoBase`, con un endpoint CRUD por tipo en `/api/catalogo/tipos-*`.
+
+Convenciones:
+
+- Los descuentos de stock (`decrementarCantidad`) lanzan `IllegalStateException` si no hay stock; `GlobalExceptionHandler` la traduce a 409. `EntityNotFoundException` → 404, errores de validación → 400 con `ProblemDetail` y propiedad `errores`.
+- Listados paginados con `Pageable` y respuesta `Page<T>` de Spring.
+- Esquema: lo crean las migraciones de Flyway (`src/main/resources/db/migration`), en H2 y en Postgres, y Hibernate arranca con `ddl-auto: validate` en todos los perfiles. Cambiar una entidad exige un script nuevo `V<n>__descripcion.sql` (nunca editar uno ya aplicado); si no, fallan el arranque y los tests. Los scripts deben valer para H2 y PostgreSQL a la vez.
+- Seguridad (`seguridad/`): JWT HMAC (jjwt), sesión stateless, un único usuario en memoria con rol ADMIN, CSRF desactivado.
+
+## Arquitectura frontend
+
+- Componentes standalone con template inline y signals; rutas con `loadComponent` en `app.routes.ts`, todas bajo `LayoutComponent` protegido por `authGuard`. La ruta por defecto es `/scanner`.
+- `shared/api.service.ts` es el único cliente HTTP: métodos genéricos `getPage/get/post/put/delete` sobre una URL base fija `http://localhost:8080/api`.
+- `auth/`: el token JWT se guarda en el cliente y `auth.interceptor.ts` lo añade a cada petición.
+- El escáner usa `html5-qrcode` (import dinámico) y redirige según `tipo` con un mapa en `scanner.component.ts`; al añadir una entidad escaneable hay que añadir su valor a `TipoCodigo`, conectar su servicio al registro y tocar ese mapa y el `switch` de `EscaneoController`.
+- Hay pantallas para las entidades de inventario y para embotellar; **ventas, tareas y catálogo solo existen en la API**.
+
+## Trabajo pendiente conocido
+
+`docs/plan-integracion.md` recoge las inconsistencias detectadas y las pantallas que faltan, con prioridad.
+
+`TareaServiceImpl.ejecutar` no es `@Transactional` a propósito: reserva la tarea (UPDATE atómico PENDIENTE → EN_PROCESO), ejecuta la operación y marca COMPLETADA en una transacción, y si falla marca ERROR en otra (`TransactionOperations`). No lo envuelvas en una transacción única: la excepción de un servicio `@Transactional` interno marca rollback-only y el ERROR se pierde. Los tests de integración `@Transactional` no detectan ese tipo de fallo; para flujos con error usa tests sin `@Transactional` de clase, como `TareaEjecucionFallidaIntegrationTest`.

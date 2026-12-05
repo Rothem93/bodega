@@ -1,0 +1,26 @@
+import { Routes } from '@angular/router';
+import { authGuard } from './auth/auth.guard';
+
+export const routes: Routes = [
+  { path: 'login', loadComponent: () => import('./auth/login.component').then(m => m.LoginComponent) },
+  {
+    path: '',
+    loadComponent: () => import('./layout/layout.component').then(m => m.LayoutComponent),
+    canActivate: [authGuard],
+    children: [
+      { path: '', redirectTo: 'scanner', pathMatch: 'full' },
+      { path: 'scanner', loadComponent: () => import('./scanner/scanner.component').then(m => m.ScannerComponent) },
+      { path: 'barricas', loadComponent: () => import('./barrica/barrica-list.component').then(m => m.BarricaListComponent) },
+      { path: 'botellas', loadComponent: () => import('./botella/botella-list.component').then(m => m.BotellaListComponent) },
+      { path: 'corchos', loadComponent: () => import('./corcho/corcho-list.component').then(m => m.CorchoListComponent) },
+      { path: 'canulas', loadComponent: () => import('./canula/canula-list.component').then(m => m.CanulaListComponent) },
+      { path: 'etiquetas', loadComponent: () => import('./etiqueta/etiqueta-list.component').then(m => m.EtiquetaListComponent) },
+      { path: 'vinos', loadComponent: () => import('./vino/vino-list.component').then(m => m.VinoListComponent) },
+      { path: 'lotes', loadComponent: () => import('./lote/lote-list.component').then(m => m.LoteListComponent) },
+      { path: 'productos-enologicos', loadComponent: () => import('./producto-enologico/producto-enologico-list.component').then(m => m.ProductoEnologicoListComponent) },
+      { path: 'materiales-auxiliares', loadComponent: () => import('./material-auxiliar/material-auxiliar-list.component').then(m => m.MaterialAuxiliarListComponent) },
+      { path: 'embotellar', loadComponent: () => import('./embotellar/embotellar.component').then(m => m.EmbotellarComponent) },
+    ]
+  },
+  { path: '**', redirectTo: '' }
+];

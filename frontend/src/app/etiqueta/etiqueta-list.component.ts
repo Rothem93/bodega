@@ -1,0 +1,113 @@
+import { Component, OnInit, signal } from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import { CommonModule } from '@angular/common';
+import { ApiService, Page } from '../shared/api.service';
+
+interface Etiqueta {
+  id: number; nombre: string; cantidad: number; umbralWarning: number | null;
+  posicion: 'DELANTERA' | 'TRASERA'; tipoEtiquetaId: number | null; codigoBarras: string | null;
+}
+
+@Component({
+  selector: 'app-etiqueta-list',
+  standalone: true,
+  imports: [FormsModule, CommonModule],
+  template: `
+    <div class="card">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px">
+        <h2>Etiquetas</h2>
+        <button class="btn btn-primary" (click)="openForm()">+ Nueva Etiqueta</button>
+      </div>
+      <div class="table-responsive"><table>
+        <thead><tr><th>Nombre</th><th>Posición</th><th>Cantidad</th><th>Umbral</th><th>Cód. Barras</th><th>Acciones</th></tr></thead>
+        <tbody>
+          @for (e of items(); track e.id) {
+            <tr>
+              <td>{{ e.nombre }}</td>
+              <td>{{ e.posicion }}</td>
+              <td [style.color]="e.umbralWarning && e.cantidad <= e.umbralWarning ? '#c62828' : ''">{{ e.cantidad }}</td>
+              <td>{{ e.umbralWarning ?? '-' }}</td>
+              <td><code>{{ e.codigoBarras ?? '-' }}</code></td>
+              <td>
+                <button class="btn btn-secondary btn-sm" (click)="openForm(e)">Editar</button>
+                <button class="btn btn-danger btn-sm" (click)="eliminar(e.id)" style="margin-left:4px">Eliminar</button>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table></div>
+      @if (page() && page()!.totalPages > 1) {
+        <div style="display:flex; justify-content:center; gap:8px; margin-top:16px">
+          <button class="btn btn-secondary btn-sm" [disabled]="currentPage() === 0" (click)="load(currentPage() - 1)">Anterior</button>
+          <span style="padding:4px 8px">{{ currentPage() + 1 }} / {{ page()!.totalPages }}</span>
+          <button class="btn btn-secondary btn-sm" [disabled]="currentPage() >= page()!.totalPages - 1" (click)="load(currentPage() + 1)">Siguiente</button>
+        </div>
+      }
+    </div>
+
+    @if (showForm()) {
+      <div class="modal-overlay" (click)="closeForm()">
+        <div class="modal-content" (click)="$event.stopPropagation()">
+          <div class="modal-header">
+            <h3>{{ editing() ? 'Editar' : 'Nueva' }} Etiqueta</h3>
+            <button class="modal-close" (click)="closeForm()">&times;</button>
+          </div>
+          <form (ngSubmit)="guardar()">
+            <div class="form-row">
+              <div class="form-group"><label>Nombre *</label><input [(ngModel)]="form.nombre" name="nombre" required></div>
+              <div class="form-group"><label>Código de Barras</label><input [(ngModel)]="form.codigoBarras" name="codigoBarras"></div>
+            </div>
+            <div class="form-row">
+              <div class="form-group"><label>Cantidad *</label><input type="number" [(ngModel)]="form.cantidad" name="cantidad" required></div>
+              <div class="form-group"><label>Umbral Warning</label><input type="number" [(ngModel)]="form.umbralWarning" name="umbralWarning"></div>
+            </div>
+            <div class="form-row">
+              <div class="form-group">
+                <label>Posición *</label>
+                <select [(ngModel)]="form.posicion" name="posicion" required>
+                  <option value="DELANTERA">Delantera</option>
+                  <option value="TRASERA">Trasera</option>
+                </select>
+              </div>
+            </div>
+            <div style="display:flex; gap:8px; margin-top:16px">
+              <button type="submit" class="btn btn-primary">Guardar</button>
+              <button type="button" class="btn btn-secondary" (click)="closeForm()">Cancelar</button>
+            </div>
+          </form>
+        </div>
+      </div>
+    }
+  `
+})
+export class EtiquetaListComponent implements OnInit {
+  items = signal<Etiqueta[]>([]);
+  page = signal<Page<Etiqueta> | null>(null);
+  currentPage = signal(0);
+  showForm = signal(false);
+  editing = signal(false);
+  editId = 0;
+  form = { nombre: '', cantidad: 0, umbralWarning: null as number | null, posicion: 'DELANTERA' as string, tipoEtiquetaId: null as number | null, codigoBarras: null as string | null };
+
+  constructor(private api: ApiService) {}
+  ngOnInit() { this.load(0); }
+
+  load(page: number) {
+    this.api.getPage<Etiqueta>('etiquetas', page).subscribe(p => { this.page.set(p); this.items.set(p.content); this.currentPage.set(p.number); });
+  }
+
+  openForm(e?: Etiqueta) {
+    if (e) { this.editing.set(true); this.editId = e.id; this.form = { nombre: e.nombre, cantidad: e.cantidad, umbralWarning: e.umbralWarning, posicion: e.posicion, tipoEtiquetaId: e.tipoEtiquetaId, codigoBarras: e.codigoBarras }; }
+    else { this.editing.set(false); this.form = { nombre: '', cantidad: 0, umbralWarning: null, posicion: 'DELANTERA', tipoEtiquetaId: null, codigoBarras: null }; }
+    this.showForm.set(true);
+  }
+
+  closeForm() { this.showForm.set(false); }
+
+  guardar() {
+    const obs = this.editing() ? this.api.put<Etiqueta>(`etiquetas/${this.editId}`, this.form) : this.api.post<Etiqueta>('etiquetas', this.form);
+    obs.subscribe(() => { this.closeForm(); this.load(this.currentPage()); });
+  }
+
+  eliminar(id: number) { if (confirm('Eliminar?')) this.api.delete(`etiquetas/${id}`).subscribe(() => this.load(this.currentPage())); }
+}

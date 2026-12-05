@@ -1,0 +1,154 @@
+import { Component, OnInit, signal } from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import { CommonModule } from '@angular/common';
+import { ApiService, Page } from '../shared/api.service';
+
+interface Vino {
+  id: number; nombre: string; descripcion: string | null; coste: number;
+  tipoUvaId: number | null; tipoVinoId: number | null; loteId: number | null;
+  codigoBarras: string | null;
+}
+interface Opcion { id: number; nombre: string; }
+interface Lote { id: number; codigo: string; anoCosecha: number; }
+
+type VinoForm = Omit<Vino, 'id'>;
+
+const FORM_VACIO: VinoForm = {
+  nombre: '', descripcion: null, coste: 0,
+  tipoUvaId: null, tipoVinoId: null, loteId: null, codigoBarras: null
+};
+
+@Component({
+  selector: 'app-vino-list',
+  standalone: true,
+  imports: [FormsModule, CommonModule],
+  template: `
+    <div class="card">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px">
+        <h2>Vinos</h2>
+        <button class="btn btn-primary" (click)="openForm()">+ Nuevo Vino</button>
+      </div>
+      <div class="table-responsive"><table>
+        <thead><tr><th>Nombre</th><th>Descripción</th><th>Uva</th><th>Tipo</th><th>Lote</th><th>Coste</th><th>Cód. Barras</th><th>Acciones</th></tr></thead>
+        <tbody>
+          @for (v of items(); track v.id) {
+            <tr>
+              <td>{{ v.nombre }}</td>
+              <td>{{ v.descripcion ?? '-' }}</td>
+              <td>{{ nombreDe(tiposUva(), v.tipoUvaId) }}</td>
+              <td>{{ nombreDe(tiposVino(), v.tipoVinoId) }}</td>
+              <td>{{ codigoLote(v.loteId) }}</td>
+              <td>{{ v.coste | number:'1.2-2' }}</td>
+              <td><code>{{ v.codigoBarras ?? '-' }}</code></td>
+              <td>
+                <button class="btn btn-secondary btn-sm" (click)="openForm(v)">Editar</button>
+                <button class="btn btn-danger btn-sm" (click)="eliminar(v.id)" style="margin-left:4px">Eliminar</button>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table></div>
+      @if (page() && page()!.totalPages > 1) {
+        <div style="display:flex; justify-content:center; gap:8px; margin-top:16px">
+          <button class="btn btn-secondary btn-sm" [disabled]="currentPage() === 0" (click)="load(currentPage() - 1)">Anterior</button>
+          <span style="padding:4px 8px">{{ currentPage() + 1 }} / {{ page()!.totalPages }}</span>
+          <button class="btn btn-secondary btn-sm" [disabled]="currentPage() >= page()!.totalPages - 1" (click)="load(currentPage() + 1)">Siguiente</button>
+        </div>
+      }
+    </div>
+
+    @if (showForm()) {
+      <div class="modal-overlay" (click)="closeForm()">
+        <div class="modal-content" (click)="$event.stopPropagation()">
+          <div class="modal-header">
+            <h3>{{ editing() ? 'Editar' : 'Nuevo' }} Vino</h3>
+            <button class="modal-close" (click)="closeForm()">&times;</button>
+          </div>
+          <form (ngSubmit)="guardar()">
+            <div class="form-row">
+              <div class="form-group"><label>Nombre *</label><input [(ngModel)]="form.nombre" name="nombre" required></div>
+              <div class="form-group"><label>Código de Barras</label><input [(ngModel)]="form.codigoBarras" name="codigoBarras"></div>
+            </div>
+            <div class="form-group"><label>Descripción</label><textarea [(ngModel)]="form.descripcion" name="descripcion" rows="2"></textarea></div>
+            <!-- Las barricas en las que está el vino se indican en cada barrica (las fija el llenado). -->
+            <div class="form-group"><label>Coste *</label><input type="number" step="0.01" [(ngModel)]="form.coste" name="coste" required></div>
+            <!-- Tipo de uva y de vino se copian a las botellas al embotellar; el lote da la trazabilidad. -->
+            <div class="form-row">
+              <div class="form-group"><label>Tipo de uva</label>
+                <select [(ngModel)]="form.tipoUvaId" name="tipoUvaId">
+                  <option [ngValue]="null">-</option>
+                  @for (t of tiposUva(); track t.id) { <option [ngValue]="t.id">{{ t.nombre }}</option> }
+                </select>
+              </div>
+              <div class="form-group"><label>Tipo de vino</label>
+                <select [(ngModel)]="form.tipoVinoId" name="tipoVinoId">
+                  <option [ngValue]="null">-</option>
+                  @for (t of tiposVino(); track t.id) { <option [ngValue]="t.id">{{ t.nombre }}</option> }
+                </select>
+              </div>
+            </div>
+            <div class="form-group"><label>Lote de cosecha</label>
+              <select [(ngModel)]="form.loteId" name="loteId">
+                <option [ngValue]="null">-</option>
+                @for (l of lotes(); track l.id) { <option [ngValue]="l.id">{{ l.codigo }} ({{ l.anoCosecha }})</option> }
+              </select>
+            </div>
+            <div style="display:flex; gap:8px; margin-top:16px">
+              <button type="submit" class="btn btn-primary">Guardar</button>
+              <button type="button" class="btn btn-secondary" (click)="closeForm()">Cancelar</button>
+            </div>
+          </form>
+        </div>
+      </div>
+    }
+  `
+})
+export class VinoListComponent implements OnInit {
+  items = signal<Vino[]>([]);
+  page = signal<Page<Vino> | null>(null);
+  currentPage = signal(0);
+  showForm = signal(false);
+  editing = signal(false);
+  editId = 0;
+  form: VinoForm = { ...FORM_VACIO };
+  tiposUva = signal<Opcion[]>([]);
+  tiposVino = signal<Opcion[]>([]);
+  lotes = signal<Lote[]>([]);
+
+  constructor(private api: ApiService) {}
+
+  ngOnInit() {
+    this.load(0);
+    // Listas para los desplegables; el catálogo y los lotes son pequeños.
+    this.api.getPage<Opcion>('catalogo/tipos-uva', 0, 500).subscribe(p => this.tiposUva.set(p.content));
+    this.api.getPage<Opcion>('catalogo/tipos-vino', 0, 500).subscribe(p => this.tiposVino.set(p.content));
+    this.api.getPage<Lote>('lotes', 0, 500).subscribe(p => this.lotes.set(p.content));
+  }
+
+  nombreDe(opciones: Opcion[], id: number | null): string {
+    return opciones.find(o => o.id === id)?.nombre ?? '-';
+  }
+
+  codigoLote(id: number | null): string {
+    return this.lotes().find(l => l.id === id)?.codigo ?? '-';
+  }
+
+  load(page: number) {
+    this.api.getPage<Vino>('vinos', page).subscribe(p => { this.page.set(p); this.items.set(p.content); this.currentPage.set(p.number); });
+  }
+
+  openForm(v?: Vino) {
+    if (v) { const { id, ...datos } = v; this.editing.set(true); this.editId = id; this.form = { ...datos }; }
+    else { this.editing.set(false); this.form = { ...FORM_VACIO }; }
+    this.showForm.set(true);
+  }
+
+  closeForm() { this.showForm.set(false); }
+
+  guardar() {
+    const obs = this.editing() ? this.api.put<Vino>(`vinos/${this.editId}`, this.form) : this.api.post<Vino>('vinos', this.form);
+    obs.subscribe(() => { this.closeForm(); this.load(this.currentPage()); });
+  }
+
+  eliminar(id: number) { if (confirm('Eliminar?')) this.api.delete(`vinos/${id}`).subscribe(() => this.load(this.currentPage())); }
+}

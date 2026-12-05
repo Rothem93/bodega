@@ -1,0 +1,84 @@
+package com.molinero.bodega.codigobarras.application;
+
+import com.molinero.bodega.codigobarras.CodigoAsignado;
+import com.molinero.bodega.codigobarras.CodigoBarrasService;
+import com.molinero.bodega.codigobarras.TipoCodigo;
+import com.molinero.bodega.codigobarras.domain.CodigoBarras;
+import com.molinero.bodega.codigobarras.infrastructure.persistence.CodigoBarrasRepository;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.util.Optional;
+
+@Service
+@RequiredArgsConstructor
+public class CodigoBarrasServiceImpl implements CodigoBarrasService {
+
+    private final CodigoBarrasRepository repository;
+
+    @Override
+    public String reservar(TipoCodigo tipo, Long id, String codigo) {
+        var normalizado = normalizar(codigo);
+        if (normalizado != null) {
+            repository.findByCodigo(normalizado)
+                    .filter(existente -> !esDe(existente, tipo, id))
+                    .ifPresent(existente -> {
+                        throw new IllegalStateException("El código de barras '%s' ya está asignado a %s #%d"
+                                .formatted(normalizado, nombre(existente.getTipo()), existente.getEntidadId()));
+                    });
+        }
+        return normalizado;
+    }
+
+    @Override
+    @Transactional
+    public void registrar(TipoCodigo tipo, Long id, String codigo) {
+        var normalizado = reservar(tipo, id, codigo);
+        var actual = repository.findByTipoAndEntidadId(tipo, id);
+        if (normalizado == null) {
+            actual.ifPresent(repository::delete);
+            return;
+        }
+        var registro = actual.orElseGet(() -> {
+            var nuevo = new CodigoBarras();
+            nuevo.setTipo(tipo);
+            nuevo.setEntidadId(id);
+            return nuevo;
+        });
+        registro.setCodigo(normalizado);
+        // flush para que una carrera con otra petición choque aquí, con la restricción única, y no al confirmar.
+        repository.saveAndFlush(registro);
+    }
+
+    @Override
+    @Transactional
+    public void liberar(TipoCodigo tipo, Long id) {
+        repository.findByTipoAndEntidadId(tipo, id).ifPresent(repository::delete);
+    }
+
+    @Override
+    public Optional<CodigoAsignado> buscar(String codigo) {
+        var normalizado = normalizar(codigo);
+        if (normalizado == null) {
+            return Optional.empty();
+        }
+        return repository.findByCodigo(normalizado)
+                .map(c -> new CodigoAsignado(c.getCodigo(), c.getTipo(), c.getEntidadId()));
+    }
+
+    private static String normalizar(String codigo) {
+        if (codigo == null || codigo.isBlank()) {
+            return null;
+        }
+        return codigo.strip();
+    }
+
+    private static boolean esDe(CodigoBarras registro, TipoCodigo tipo, Long id) {
+        return registro.getTipo() == tipo && id != null && id.equals(registro.getEntidadId());
+    }
+
+    private static String nombre(TipoCodigo tipo) {
+        return tipo.name().toLowerCase().replace('_', ' ');
+    }
+}

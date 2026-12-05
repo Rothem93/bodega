@@ -1,0 +1,103 @@
+import { Component, OnInit, signal } from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import { CommonModule } from '@angular/common';
+import { ApiService, Page } from '../shared/api.service';
+
+interface Corcho {
+  id: number; nombre: string; cantidad: number; umbralWarning: number | null;
+  tipoCorchoId: number | null; codigoBarras: string | null;
+}
+
+@Component({
+  selector: 'app-corcho-list',
+  standalone: true,
+  imports: [FormsModule, CommonModule],
+  template: `
+    <div class="card">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px">
+        <h2>Corchos</h2>
+        <button class="btn btn-primary" (click)="openForm()">+ Nuevo Corcho</button>
+      </div>
+      <div class="table-responsive"><table>
+        <thead><tr><th>Nombre</th><th>Cantidad</th><th>Umbral</th><th>Cód. Barras</th><th>Acciones</th></tr></thead>
+        <tbody>
+          @for (c of items(); track c.id) {
+            <tr>
+              <td>{{ c.nombre }}</td>
+              <td [style.color]="c.umbralWarning && c.cantidad <= c.umbralWarning ? '#c62828' : ''">{{ c.cantidad }}</td>
+              <td>{{ c.umbralWarning ?? '-' }}</td>
+              <td><code>{{ c.codigoBarras ?? '-' }}</code></td>
+              <td>
+                <button class="btn btn-secondary btn-sm" (click)="openForm(c)">Editar</button>
+                <button class="btn btn-danger btn-sm" (click)="eliminar(c.id)" style="margin-left:4px">Eliminar</button>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table></div>
+      @if (page() && page()!.totalPages > 1) {
+        <div style="display:flex; justify-content:center; gap:8px; margin-top:16px">
+          <button class="btn btn-secondary btn-sm" [disabled]="currentPage() === 0" (click)="load(currentPage() - 1)">Anterior</button>
+          <span style="padding:4px 8px">{{ currentPage() + 1 }} / {{ page()!.totalPages }}</span>
+          <button class="btn btn-secondary btn-sm" [disabled]="currentPage() >= page()!.totalPages - 1" (click)="load(currentPage() + 1)">Siguiente</button>
+        </div>
+      }
+    </div>
+
+    @if (showForm()) {
+      <div class="modal-overlay" (click)="closeForm()">
+        <div class="modal-content" (click)="$event.stopPropagation()">
+          <div class="modal-header">
+            <h3>{{ editing() ? 'Editar' : 'Nuevo' }} Corcho</h3>
+            <button class="modal-close" (click)="closeForm()">&times;</button>
+          </div>
+          <form (ngSubmit)="guardar()">
+            <div class="form-row">
+              <div class="form-group"><label>Nombre *</label><input [(ngModel)]="form.nombre" name="nombre" required></div>
+              <div class="form-group"><label>Código de Barras</label><input [(ngModel)]="form.codigoBarras" name="codigoBarras"></div>
+            </div>
+            <div class="form-row">
+              <div class="form-group"><label>Cantidad *</label><input type="number" [(ngModel)]="form.cantidad" name="cantidad" required></div>
+              <div class="form-group"><label>Umbral Warning</label><input type="number" [(ngModel)]="form.umbralWarning" name="umbralWarning"></div>
+            </div>
+            <div style="display:flex; gap:8px; margin-top:16px">
+              <button type="submit" class="btn btn-primary">Guardar</button>
+              <button type="button" class="btn btn-secondary" (click)="closeForm()">Cancelar</button>
+            </div>
+          </form>
+        </div>
+      </div>
+    }
+  `
+})
+export class CorchoListComponent implements OnInit {
+  items = signal<Corcho[]>([]);
+  page = signal<Page<Corcho> | null>(null);
+  currentPage = signal(0);
+  showForm = signal(false);
+  editing = signal(false);
+  editId = 0;
+  form = { nombre: '', cantidad: 0, umbralWarning: null as number | null, tipoCorchoId: null as number | null, codigoBarras: null as string | null };
+
+  constructor(private api: ApiService) {}
+  ngOnInit() { this.load(0); }
+
+  load(page: number) {
+    this.api.getPage<Corcho>('corchos', page).subscribe(p => { this.page.set(p); this.items.set(p.content); this.currentPage.set(p.number); });
+  }
+
+  openForm(c?: Corcho) {
+    if (c) { this.editing.set(true); this.editId = c.id; this.form = { nombre: c.nombre, cantidad: c.cantidad, umbralWarning: c.umbralWarning, tipoCorchoId: c.tipoCorchoId, codigoBarras: c.codigoBarras }; }
+    else { this.editing.set(false); this.form = { nombre: '', cantidad: 0, umbralWarning: null, tipoCorchoId: null, codigoBarras: null }; }
+    this.showForm.set(true);
+  }
+
+  closeForm() { this.showForm.set(false); }
+
+  guardar() {
+    const obs = this.editing() ? this.api.put<Corcho>(`corchos/${this.editId}`, this.form) : this.api.post<Corcho>('corchos', this.form);
+    obs.subscribe(() => { this.closeForm(); this.load(this.currentPage()); });
+  }
+
+  eliminar(id: number) { if (confirm('Eliminar?')) this.api.delete(`corchos/${id}`).subscribe(() => this.load(this.currentPage())); }
+}

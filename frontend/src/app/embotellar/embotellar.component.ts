@@ -1,0 +1,273 @@
+import { Component, OnInit, signal, computed } from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import { CommonModule } from '@angular/common';
+import { ApiService, Page } from '../shared/api.service';
+
+interface Vino { id: number; nombre: string; }
+interface Barrica { id: number; nombre: string; cantidad: number; }
+interface Corcho { id: number; nombre: string; cantidad: number; }
+interface Canula { id: number; nombre: string; cantidad: number; }
+interface Etiqueta { id: number; nombre: string; cantidad: number; posicion: string; }
+interface OpcionTamano { nombre: string; litrosPorBotella: number; maxBotellas: number; }
+interface OpcionBarrica { barrica: Barrica; tamanos: OpcionTamano[]; }
+interface Opciones {
+  vino: Vino; barricas: OpcionBarrica[];
+  corchos: Corcho[]; canulas: Canula[];
+  etiquetasDelanteras: Etiqueta[]; etiquetasTraseras: Etiqueta[];
+}
+
+@Component({
+  selector: 'app-embotellar',
+  standalone: true,
+  imports: [FormsModule, CommonModule],
+  template: `
+    <div class="card">
+      <h2>Embotellado Inteligente</h2>
+
+      <!-- Paso 1: Seleccionar vino -->
+      <div class="form-group" style="max-width:400px; margin-bottom:20px">
+        <label>Seleccionar Vino</label>
+        <select [(ngModel)]="vinoSeleccionado" (ngModelChange)="cargarOpciones($event)">
+          <option [ngValue]="null">-- Seleccione un vino --</option>
+          @for (v of vinos(); track v.id) {
+            <option [ngValue]="v.id">{{ v.nombre }}</option>
+          }
+        </select>
+      </div>
+
+      @if (opciones()) {
+        <!-- Paso 1b: un vino puede estar en varias barricas; se embotella de una -->
+        @if (opciones()!.barricas.length === 0) {
+          <div style="background:#fff3e0; padding:12px 16px; border-radius:8px; color:#e65100">
+            Ninguna barrica contiene este vino con litros para embotellar.
+          </div>
+        } @else {
+          <div class="form-group" style="max-width:400px; margin-bottom:12px">
+            <label>Barrica</label>
+            <select [(ngModel)]="barricaSeleccionada" (ngModelChange)="elegirBarrica()">
+              <option [ngValue]="null">-- Seleccione una barrica --</option>
+              @for (o of opciones()!.barricas; track o.barrica.id) {
+                <option [ngValue]="o">{{ o.barrica.nombre }} ({{ o.barrica.cantidad }} L)</option>
+              }
+            </select>
+          </div>
+        }
+
+        @if (barricaSeleccionada) {
+          <div style="background:#f5f0ff; padding:12px 16px; border-radius:8px; margin-bottom:20px">
+            <strong>Barrica:</strong> {{ barricaSeleccionada.barrica.nombre }} —
+            <strong>Litros disponibles:</strong> <span style="font-size:18px; color:#6b2fa0">{{ barricaSeleccionada.barrica.cantidad }} L</span>
+          </div>
+          <!-- Paso 2: Seleccionar tamano -->
+          <div class="form-row">
+            <div class="form-group">
+              <label>Tamaño de botella</label>
+              <select [(ngModel)]="tamanoSeleccionado" (ngModelChange)="recalcular()">
+                <option [ngValue]="null">-- Seleccione tamaño --</option>
+                @for (t of barricaSeleccionada.tamanos; track t.nombre) {
+                  <option [ngValue]="t">{{ t.nombre }} (máx {{ t.maxBotellas }} botellas)</option>
+                }
+              </select>
+            </div>
+          </div>
+
+          @if (tamanoSeleccionado) {
+            <!-- Paso 3: Seleccionar materiales -->
+            <div class="form-row">
+              <div class="form-group">
+                <label>Corcho</label>
+                <select [(ngModel)]="corchoId" (ngModelChange)="recalcular()">
+                  <option [ngValue]="null">-- Seleccione --</option>
+                  @for (c of opciones()!.corchos; track c.id) {
+                    <option [ngValue]="c.id">{{ c.nombre }} ({{ c.cantidad }} uds)</option>
+                  }
+                </select>
+              </div>
+              <div class="form-group">
+                <label>Cánula</label>
+                <select [(ngModel)]="canulaId" (ngModelChange)="recalcular()">
+                  <option [ngValue]="null">-- Seleccione --</option>
+                  @for (c of opciones()!.canulas; track c.id) {
+                    <option [ngValue]="c.id">{{ c.nombre }} ({{ c.cantidad }} uds)</option>
+                  }
+                </select>
+              </div>
+            </div>
+            <div class="form-row">
+              <div class="form-group">
+                <label>Etiqueta Delantera</label>
+                <select [(ngModel)]="etiquetaDelanteraId" (ngModelChange)="recalcular()">
+                  <option [ngValue]="null">-- Seleccione --</option>
+                  @for (e of opciones()!.etiquetasDelanteras; track e.id) {
+                    <option [ngValue]="e.id">{{ e.nombre }} ({{ e.cantidad }} uds)</option>
+                  }
+                </select>
+              </div>
+              <div class="form-group">
+                <label>Etiqueta Trasera</label>
+                <select [(ngModel)]="etiquetaTraseraId" (ngModelChange)="recalcular()">
+                  <option [ngValue]="null">-- Seleccione --</option>
+                  @for (e of opciones()!.etiquetasTraseras; track e.id) {
+                    <option [ngValue]="e.id">{{ e.nombre }} ({{ e.cantidad }} uds)</option>
+                  }
+                </select>
+              </div>
+            </div>
+
+            <!-- Resultado -->
+            @if (maxEfectivo() !== null) {
+              <div style="background:#e8f5e9; padding:16px; border-radius:8px; margin:20px 0">
+                <div style="font-size:14px; color:#2e7d32; margin-bottom:8px">
+                  <strong>Máximo posible:</strong> {{ maxEfectivo() }} botellas
+                  @if (limitadoPor()) {
+                    <span style="font-size:12px; color:#666"> (limitado por {{ limitadoPor() }})</span>
+                  }
+                </div>
+                <div class="form-row" style="align-items:end">
+                  <div class="form-group">
+                    <label>Cantidad a embotellar</label>
+                    <input type="number" [(ngModel)]="cantidadBotellas" [max]="maxEfectivo()!" min="1" style="max-width:150px">
+                  </div>
+                  <div class="form-group">
+                    <button class="btn btn-primary" [disabled]="!puedeEmbotellar()" (click)="embotellar()" style="margin-bottom:2px">
+                      Embotellar
+                    </button>
+                  </div>
+                </div>
+              </div>
+            }
+          }
+        }
+
+        @if (resultado()) {
+          <div style="background:#e3f2fd; padding:16px; border-radius:8px; margin-top:16px">
+            Embotellado completado: <strong>{{ resultado()!.cantidad }} botellas</strong> creadas (ID #{{ resultado()!.id }})
+            @if (resultado()!.codigoBarras) { · código <code>{{ resultado()!.codigoBarras }}</code> }
+          </div>
+        }
+        @if (error()) {
+          <div style="background:#ffebee; color:#b71c1c; padding:16px; border-radius:8px; margin-top:16px">
+            {{ error() }}
+          </div>
+        }
+      }
+    </div>
+  `
+})
+export class EmbotellarComponent implements OnInit {
+  vinos = signal<Vino[]>([]);
+  opciones = signal<Opciones | null>(null);
+  resultado = signal<any>(null);
+  error = signal<string | null>(null);
+
+  vinoSeleccionado: number | null = null;
+  barricaSeleccionada: OpcionBarrica | null = null;
+  tamanoSeleccionado: OpcionTamano | null = null;
+  corchoId: number | null = null;
+  canulaId: number | null = null;
+  etiquetaDelanteraId: number | null = null;
+  etiquetaTraseraId: number | null = null;
+  cantidadBotellas = 0;
+
+  maxEfectivo = signal<number | null>(null);
+  limitadoPor = signal<string | null>(null);
+
+  constructor(private api: ApiService) {}
+
+  ngOnInit() {
+    this.api.getPage<Vino>('vinos', 0, 1000).subscribe(p => this.vinos.set(p.content));
+  }
+
+  cargarOpciones(vinoId: number | null) {
+    this.resetSeleccion();
+    if (!vinoId) { this.opciones.set(null); this.barricaSeleccionada = null; return; }
+    const barricaPrevia = this.barricaSeleccionada?.barrica.id;
+    this.api.get<Opciones>(`acciones/embotellar/opciones?vinoId=${vinoId}`).subscribe(o => {
+      this.opciones.set(o);
+      // Tras embotellar se mantiene la barrica si sigue teniendo litros; con una sola, se elige sola.
+      this.barricaSeleccionada = o.barricas.find(b => b.barrica.id === barricaPrevia)
+        ?? (o.barricas.length === 1 ? o.barricas[0] : null);
+    });
+  }
+
+  elegirBarrica() {
+    this.tamanoSeleccionado = null;
+    this.recalcular();
+  }
+
+  recalcular() {
+    this.resultado.set(null);
+    if (!this.tamanoSeleccionado) { this.maxEfectivo.set(null); this.limitadoPor.set(null); return; }
+
+    const opts = this.opciones()!;
+    let max = this.tamanoSeleccionado.maxBotellas;
+    let limitante = 'litros en barrica';
+
+    if (this.corchoId) {
+      const corcho = opts.corchos.find(c => c.id === this.corchoId)!;
+      if (corcho.cantidad < max) { max = corcho.cantidad; limitante = 'corchos'; }
+    }
+    if (this.canulaId) {
+      const canula = opts.canulas.find(c => c.id === this.canulaId)!;
+      if (canula.cantidad < max) { max = canula.cantidad; limitante = 'cánulas'; }
+    }
+    if (this.etiquetaDelanteraId) {
+      const etq = opts.etiquetasDelanteras.find(e => e.id === this.etiquetaDelanteraId)!;
+      if (etq.cantidad < max) { max = etq.cantidad; limitante = 'etiquetas delanteras'; }
+    }
+    if (this.etiquetaTraseraId) {
+      const etq = opts.etiquetasTraseras.find(e => e.id === this.etiquetaTraseraId)!;
+      if (etq.cantidad < max) { max = etq.cantidad; limitante = 'etiquetas traseras'; }
+    }
+
+    this.maxEfectivo.set(max);
+    this.limitadoPor.set(limitante);
+    this.cantidadBotellas = max;
+  }
+
+  puedeEmbotellar(): boolean {
+    return !!this.vinoSeleccionado && !!this.barricaSeleccionada && !!this.tamanoSeleccionado &&
+      !!this.corchoId && !!this.canulaId &&
+      !!this.etiquetaDelanteraId && !!this.etiquetaTraseraId &&
+      this.cantidadBotellas > 0 && this.cantidadBotellas <= (this.maxEfectivo() ?? 0);
+  }
+
+  embotellar() {
+    const body = {
+      vinoId: this.vinoSeleccionado,
+      barricaId: this.barricaSeleccionada!.barrica.id,
+      cantidadBotellas: this.cantidadBotellas,
+      corchoId: this.corchoId,
+      canulaId: this.canulaId,
+      etiquetaDelanteraId: this.etiquetaDelanteraId,
+      etiquetaTraseraId: this.etiquetaTraseraId,
+      // El tipo de uva y el de vino los toma el backend del propio vino.
+      litrosPorBotella: this.tamanoSeleccionado!.litrosPorBotella
+    };
+    this.error.set(null);
+    this.api.post<any>('acciones/embotellar', body).subscribe({
+      next: res => {
+        // Recargar opciones para ver stocks actualizados; el resultado se fija después porque la recarga lo limpia.
+        this.cargarOpciones(this.vinoSeleccionado);
+        this.resultado.set(res);
+      },
+      // El backend responde con ProblemDetail: stock insuficiente, etiqueta en la posición equivocada…
+      error: err => {
+        this.resultado.set(null);
+        this.error.set(err.error?.detail ?? 'No se pudo embotellar');
+      }
+    });
+  }
+
+  private resetSeleccion() {
+    this.tamanoSeleccionado = null;
+    this.corchoId = null;
+    this.canulaId = null;
+    this.etiquetaDelanteraId = null;
+    this.etiquetaTraseraId = null;
+    this.cantidadBotellas = 0;
+    this.maxEfectivo.set(null);
+    this.limitadoPor.set(null);
+    this.resultado.set(null);
+  }
+}

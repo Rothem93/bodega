@@ -1,0 +1,45 @@
+package com.molinero.bodega.vino.application;
+
+import com.molinero.bodega.codigobarras.CodigoBarrasService;
+import com.molinero.bodega.codigobarras.TipoCodigo;
+import com.molinero.bodega.vino.*;
+import com.molinero.bodega.vino.domain.Vino;
+import com.molinero.bodega.vino.infrastructure.persistence.VinoRepository;
+import jakarta.persistence.EntityNotFoundException;
+import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+@Service @RequiredArgsConstructor
+public class VinoServiceImpl implements VinoService {
+    private final VinoRepository vinoRepository;
+    private final CodigoBarrasService codigos;
+
+    @Override public Page<VinoResponse> findAll(Pageable p) { return vinoRepository.findAll(p).map(VinoResponse::from); }
+    @Override public VinoResponse findById(Long id) { return VinoResponse.from(entity(id)); }
+    @Override public VinoResponse findByCodigoBarras(String cb) {
+        return VinoResponse.from(vinoRepository.findByCodigoBarras(cb).orElseThrow(() -> new EntityNotFoundException("Vino no encontrado con código de barras: " + cb)));
+    }
+    @Override @Transactional public VinoResponse create(VinoRequest r) {
+        var v = new Vino(); map(v, r);
+        return VinoResponse.from(registrar(vinoRepository.save(v)));
+    }
+    @Override @Transactional public VinoResponse update(Long id, VinoRequest r) {
+        var v = entity(id); map(v, r);
+        return VinoResponse.from(registrar(vinoRepository.save(v)));
+    }
+    private void map(Vino v, VinoRequest r) {
+        v.setNombre(r.nombre()); v.setDescripcion(r.descripcion()); v.setCoste(r.coste());
+        v.setTipoUvaId(r.tipoUvaId()); v.setTipoVinoId(r.tipoVinoId()); v.setLoteId(r.loteId()); v.setCodigoBarras(codigos.reservar(TipoCodigo.VINO, v.getId(), r.codigoBarras()));
+    }
+    @Override @Transactional public void delete(Long id) { if (!vinoRepository.existsById(id)) throw new EntityNotFoundException("Vino no encontrado: " + id); vinoRepository.deleteById(id); codigos.liberar(TipoCodigo.VINO, id); }
+    private Vino entity(Long id) { return vinoRepository.findById(id).orElseThrow(() -> new EntityNotFoundException("Vino no encontrado: " + id)); }
+
+    /** Apunta el código de barras de la entidad ya guardada (y con id) en el registro común. */
+    private Vino registrar(Vino entidad) {
+        codigos.registrar(TipoCodigo.VINO, entidad.getId(), entidad.getCodigoBarras());
+        return entidad;
+    }
+}

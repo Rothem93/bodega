@@ -1,0 +1,194 @@
+package com.molinero.bodega.tarea.application;
+
+import com.molinero.bodega.accion.EmbotellarRequest;
+import com.molinero.bodega.accion.EmbotellarService;
+import com.molinero.bodega.barrica.BarricaService;
+import com.molinero.bodega.tarea.*;
+import com.molinero.bodega.tarea.domain.TareaProgramada;
+import com.molinero.bodega.tarea.infrastructure.persistence.TareaProgramadaRepository;
+import com.molinero.bodega.vino.VinoService;
+import jakarta.persistence.EntityNotFoundException;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionOperations;
+
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.Objects;
+
+@Service
+@RequiredArgsConstructor
+@Slf4j
+public class TareaServiceImpl implements TareaService {
+
+    /** Longitud por defecto de la columna {@code error_detalle}. */
+    private static final int MAX_ERROR_DETALLE = 255;
+
+    private final TareaProgramadaRepository tareaRepository;
+    private final BarricaService barricaService;
+    private final VinoService vinoService;
+    private final EmbotellarService embotellarService;
+    private final TransactionOperations transaccion;
+
+    @Override
+    public Page<TareaResponse> findAll(Pageable pageable) {
+        return tareaRepository.findAll(pageable).map(TareaResponse::from);
+    }
+
+    @Override
+    public TareaResponse findById(Long id) {
+        return TareaResponse.from(entity(id));
+    }
+
+    @Override
+    public List<TareaResponse> findByEstado(EstadoTarea estado) {
+        return tareaRepository.findByEstado(estado).stream().map(TareaResponse::from).toList();
+    }
+
+    @Override
+    @Transactional
+    public TareaResponse crear(TareaRequest request) {
+        // Lanzan EntityNotFoundException (404) si no existen; el validador ya exige los campos según el tipo.
+        barricaService.findById(request.barricaId());
+        if (request.vinoId() != null) {
+            vinoService.findById(request.vinoId());
+        }
+        var tarea = new TareaProgramada();
+        tarea.setTipo(request.tipo());
+        tarea.setEstado(EstadoTarea.PENDIENTE);
+        tarea.setFechaProgramada(request.fechaProgramada());
+        tarea.setBarricaId(request.barricaId());
+        tarea.setVinoId(request.vinoId());
+        tarea.setLitros(request.litros());
+        tarea.setCantidadBotellas(request.cantidadBotellas());
+        tarea.setLitrosPorBotella(request.litrosPorBotella());
+        tarea.setCorchoId(request.corchoId());
+        tarea.setCanulaId(request.canulaId());
+        tarea.setEtiquetaDelanteraId(request.etiquetaDelanteraId());
+        tarea.setEtiquetaTraseraId(request.etiquetaTraseraId());
+        tarea.setObservaciones(request.observaciones());
+        return TareaResponse.from(tareaRepository.save(tarea));
+    }
+
+    @Override
+    @Transactional
+    public TareaResponse cancelar(Long id) {
+        var tarea = entity(id);
+        if (tarea.getEstado() != EstadoTarea.PENDIENTE) {
+            throw new IllegalStateException(
+                    "Solo se pueden cancelar tareas pendientes (estado actual: %s)".formatted(tarea.getEstado()));
+        }
+        tarea.setEstado(EstadoTarea.CANCELADA);
+        return TareaResponse.from(tareaRepository.save(tarea));
+    }
+
+    @Override
+    public List<TareaResponse> findPendientesParaEjecutar() {
+        return tareaRepository.findPendientesParaEjecutar(LocalDateTime.now()).stream()
+                .map(TareaResponse::from).toList();
+    }
+
+    /**
+     * Ejecuta una tarea en tres transacciones separadas, a propósito sin {@code @Transactional} en el método:
+     * <ol>
+     *   <li>Reserva la tarea pasándola de PENDIENTE a EN_PROCESO de forma atómica.</li>
+     *   <li>Hace la operación de negocio y marca COMPLETADA. Si algo falla se deshace entera.</li>
+     *   <li>Si la anterior falló, marca ERROR en una transacción nueva para que el estado sí se guarde.</li>
+     * </ol>
+     * Con una sola transacción, la excepción de un servicio {@code @Transactional} llamado dentro la marcaba como
+     * rollback-only y el cambio a ERROR se perdía: la tarea volvía a PENDIENTE y se reintentaba sin fin.
+     */
+    @Override
+    public TareaResponse ejecutar(Long id) {
+        transaccion.executeWithoutResult(status -> reservar(id));
+        try {
+            return transaccion.execute(status -> {
+                var tarea = entity(id);
+                ejecutarOperacion(tarea);
+                tarea.setEstado(EstadoTarea.COMPLETADA);
+                tarea.setFechaEjecucion(LocalDateTime.now());
+                return TareaResponse.from(tareaRepository.save(tarea));
+            });
+        } catch (RuntimeException e) {
+            log.error("Error ejecutando tarea {}", id, e);
+            return transaccion.execute(status -> {
+                var tarea = entity(id);
+                tarea.setEstado(EstadoTarea.ERROR);
+                tarea.setErrorDetalle(detalleError(e));
+                return TareaResponse.from(tareaRepository.save(tarea));
+            });
+        }
+    }
+
+    private void reservar(Long id) {
+        if (tareaRepository.cambiarEstado(id, EstadoTarea.PENDIENTE, EstadoTarea.EN_PROCESO) == 0) {
+            var tarea = entity(id);
+            throw new IllegalStateException(
+                    "Solo se pueden ejecutar tareas pendientes (estado actual: %s)".formatted(tarea.getEstado()));
+        }
+    }
+
+    private void ejecutarOperacion(TareaProgramada tarea) {
+        switch (tarea.getTipo()) {
+            case VACIADO -> ejecutarVaciado(tarea);
+            case LLENADO -> ejecutarLlenado(tarea);
+            case QUIMICOS_CONTROLES -> ejecutarQuimicos(tarea);
+            case LIMPIADO -> ejecutarLimpiado(tarea);
+            case EMBOTELLADO -> ejecutarEmbotellado(tarea);
+        }
+    }
+
+    /** El mensaje puede ser nulo o más largo que la columna; si no cupiera, fallaría también el guardado del ERROR. */
+    private static String detalleError(RuntimeException e) {
+        var mensaje = Objects.requireNonNullElse(e.getMessage(), e.getClass().getSimpleName());
+        return mensaje.length() > MAX_ERROR_DETALLE ? mensaje.substring(0, MAX_ERROR_DETALLE) : mensaje;
+    }
+
+    private void ejecutarVaciado(TareaProgramada tarea) {
+        barricaService.vaciar(tarea.getBarricaId());
+    }
+
+    private void ejecutarLlenado(TareaProgramada tarea) {
+        var barrica = barricaService.findById(tarea.getBarricaId());
+        BigDecimal litros = tarea.getLitros() != null ? tarea.getLitros() : barrica.capacidad();
+        barricaService.llenar(tarea.getBarricaId(), litros, tarea.getVinoId());
+    }
+
+    private void ejecutarQuimicos(TareaProgramada tarea) {
+        barricaService.findById(tarea.getBarricaId());
+        log.info("Químicos/controles agregados a barrica {} - {}", tarea.getBarricaId(), tarea.getObservaciones());
+    }
+
+    private void ejecutarLimpiado(TareaProgramada tarea) {
+        barricaService.limpiar(tarea.getBarricaId());
+        log.info("Barrica {} limpiada", tarea.getBarricaId());
+    }
+
+    private void ejecutarEmbotellado(TareaProgramada tarea) {
+        // Antes se embotellaban 0 botellas en silencio; ahora la tarea queda en ERROR con el motivo.
+        if (tarea.getCantidadBotellas() == null || tarea.getCantidadBotellas() <= 0) {
+            throw new IllegalStateException("La tarea de embotellado no indica un número de botellas válido");
+        }
+        var request = new EmbotellarRequest(
+                tarea.getVinoId(),
+                tarea.getBarricaId(),
+                tarea.getCantidadBotellas(),
+                tarea.getCorchoId(),
+                tarea.getCanulaId(),
+                tarea.getEtiquetaDelanteraId(),
+                tarea.getEtiquetaTraseraId(),
+                tarea.getLitrosPorBotella()
+        );
+        embotellarService.embotellar(request);
+    }
+
+    private TareaProgramada entity(Long id) {
+        return tareaRepository.findById(id)
+                .orElseThrow(() -> new EntityNotFoundException("Tarea no encontrada: " + id));
+    }
+}

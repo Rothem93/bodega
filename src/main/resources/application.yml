@@ -1,0 +1,56 @@
+spring:
+  application:
+    name: bodega
+  # Credenciales de desarrollo fuera del repositorio: copiar application-local.example.yml como
+  # application-local.yml en el directorio desde el que se arranca. Si no existe, se usan variables de entorno.
+  config:
+    import: optional:file:./application-local.yml
+  datasource:
+    url: jdbc:h2:mem:bodega
+    driver-class-name: org.h2.Driver
+    username: sa
+    password:
+  # El esquema lo crean las migraciones de Flyway (db/migration), también en H2; Hibernate solo comprueba que las
+  # entidades coinciden. Cambiar una entidad exige una migración nueva.
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    show-sql: true
+    properties:
+      hibernate:
+        format_sql: true
+  h2:
+    console:
+      enabled: true
+      path: /h2-console
+
+server:
+  port: 8080
+
+# Sin valores por defecto para los secretos: si faltan o están vacíos la aplicación no arranca
+# (validación en JwtProperties y AdminProperties).
+bodega:
+  jwt:
+    secret: ${BODEGA_JWT_SECRET:}
+    expiration-ms: ${BODEGA_JWT_EXPIRATION_MS:86400000}
+  admin:
+    username: ${BODEGA_ADMIN_USERNAME:admin}
+    password: ${BODEGA_ADMIN_PASSWORD:}
+
+---
+spring:
+  config:
+    activate:
+      on-profile: prod
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/bodega}
+    driver-class-name: org.postgresql.Driver
+    username: ${DB_USERNAME:bodega}
+    password: ${DB_PASSWORD}
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    show-sql: false
+  h2:
+    console:
+      enabled: false

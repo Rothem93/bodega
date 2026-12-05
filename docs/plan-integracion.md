@@ -1,0 +1,202 @@
+# Plan de integración — Bodega
+
+Plan para cerrar las funcionalidades que faltan y corregir las inconsistencias detectadas en la revisión del código (backend Spring Boot + frontend Angular). Cada tarea indica problema, evidencia, cambio propuesto y criterio de aceptación.
+
+Orden recomendado: **Fase 0 → 1 → 2 → 3 → 4**. La Fase 1 corrige errores que hoy pueden dejar datos o tareas en estado incorrecto, por eso va antes que las pantallas nuevas.
+
+---
+
+## Fase 0 — Base del proyecto
+
+### 0.1 Inicializar control de versiones
+- **Problema**: el directorio no es un repositorio git.
+- **Cambio**: `git init`, revisar `.gitignore` (excluir `target/`, `frontend/node_modules/`, `frontend/.angular/`, `.mm-harness-cache/`), primer commit en `develop`.
+- **Aceptación**: `git status` limpio tras el primer commit; ninguna carpeta generada versionada.
+
+### 0.2 Sacar credenciales de `application.yml` — HECHO
+
+> Resuelto: secretos por variables de entorno (`BODEGA_JWT_SECRET`, `BODEGA_ADMIN_PASSWORD`, `DB_PASSWORD`; opcionales `BODEGA_ADMIN_USERNAME`, `BODEGA_JWT_EXPIRATION_MS`, `DB_URL`, `DB_USERNAME`) o `./application-local.yml` (en `.gitignore`, plantilla en `application-local.example.yml`). `JwtProperties` y `AdminProperties` validan que no falten ni estén vacíos y que el secreto JWT tenga 32 caracteres o más; se quitan los valores por defecto `admin` de `UserConfig`. Tests con valores ficticios en `src/test/resources/config/application.yml`. Cubierto por `SeguridadPropertiesTest` y comprobado arrancando el jar con y sin variables. El secreto y la contraseña anteriores estuvieron en claro en el fichero: no los reutilices.
+- **Problema**: secreto JWT, usuario `admin/admin` y contraseña de Postgres en claro en `src/main/resources/application.yml`.
+- **Cambio**: sustituir por variables de entorno (`${BODEGA_JWT_SECRET}`, `${BODEGA_ADMIN_PASSWORD}`, `${DB_PASSWORD}`), sin valor por defecto en el perfil `prod`. Mantener valores de desarrollo solo en un `application-local.yml` no versionado o en `.env.example`.
+- **Aceptación**: arrancar con perfil `prod` sin las variables falla al iniciar; ningún secreto en ficheros versionados.
+
+### 0.3 Migraciones de esquema — HECHO
+
+> Resuelto:
+> - Flyway 11 (`spring-boot-starter-flyway` + `flyway-database-postgresql`) con scripts en `src/main/resources/db/migration`.
+> - `V1__esquema_inicial.sql`: las 21 tablas, generadas del DDL que Hibernate espera para PostgreSQL y válidas también en H2. Incluye litros `NUMERIC(12,3)`, `barrica.vino_id` (sin `vino.barrica_id`), el registro `codigo_barras` y la tabla `event_publication` de Spring Modulith. Añade índices en `barrica(vino_id)` y `tarea_programada(estado, fecha_programada)`.
+> - `V2__catalogo_inicial.sql`: tipos base de uva, vino, barrica, corcho, cánula, etiqueta, producto enológico y material auxiliar, sin ids explícitos para no desajustar las secuencias. Son una propuesta editable desde la API.
+> - `ddl-auto: validate` también en local: H2 se crea con las mismas migraciones y cualquier desvío entre entidades y scripts hace fallar el arranque y los tests.
+> - Comprobado: los 132 tests en H2 con Flyway, y el perfil `prod` contra un Postgres 17 vacío en Colima (migra, valida, arranca, y la API funciona de punta a punta).
+>
+> No hacía falta rellenar `codigo_barras` con datos previos: no había ninguna base de datos con esquema que migrar.
+- **Problema**: el perfil `prod` usa `ddl-auto: validate` y no hay Flyway/Liquibase, así que nadie crea el esquema en Postgres.
+- **Cambio**: añadir Flyway, script `V1__esquema_inicial.sql` con todas las tablas actuales, y `V2__catalogo_inicial.sql` con tipos base (uvas, vinos, barricas, corchos…). En local mantener H2 pero también con Flyway (`ddl-auto: validate`) para detectar desvíos pronto.
+- **Aceptación**: `prod` arranca contra un Postgres vacío; `ModularityTests` y tests de integración siguen en verde.
+
+### 0.4 URL del backend configurable en el frontend
+- **Problema**: `frontend/src/app/shared/api.service.ts:5` fija `http://localhost:8080/api`.
+- **Cambio**: usar `environment.ts` / `environment.prod.ts` o un proxy de `ng serve` (`proxy.conf.json`) con ruta relativa `/api`.
+- **Aceptación**: el build de producción no contiene `localhost`.
+
+---
+
+## Fase 1 — Inconsistencias de backend (bugs)
+
+### 1.1 Ejecución de tareas: el estado ERROR nunca se guarda — HECHO
+
+> Resuelto: `ejecutar` en tres transacciones (`TransactionOperations`), reserva atómica con `TareaProgramadaRepository.cambiarEstado`, `try/catch` por tarea en `TareaScheduler`, `errorDetalle` recortado a 255. Cubierto por `TareaEjecucionFallidaIntegrationTest`, `TareaSchedulerTest` y nuevos casos en `TareaServiceTest`. Pendiente: tareas que se quedan en `EN_PROCESO` si la aplicación se cae a mitad (no hay recuperación).
+- **Problema**: `TareaServiceImpl.ejecutar` (`tarea/application/TareaServiceImpl.java:85`) es `@Transactional` y captura la excepción en la línea 104. Pero los servicios llamados (`BarricaServiceImpl.decrementarCantidad`, `llenar`, `CorchoServiceImpl.decrementarCantidad`…) también son `@Transactional`: al lanzar la excepción marcan la transacción compartida como *rollback-only*. Al intentar hacer commit se lanza `UnexpectedRollbackException` y se deshace todo, también el cambio a `ERROR`. La tarea vuelve a `PENDIENTE` y el scheduler la reintenta cada minuto para siempre.
+- **Agravante**: `TareaScheduler` (`tarea/application/TareaScheduler.java:22`) no captura excepciones en el bucle, así que una tarea fallida bloquea las siguientes de esa pasada.
+- **Por qué no lo detectan los tests**: `TareaIntegrationTest` es `@Transactional` y solo prueba caminos felices.
+- **Cambio**:
+  1. Separar la parte de negocio en una transacción propia: el registro del estado (`EN_PROCESO`, `COMPLETADA`, `ERROR`) en un método con `REQUIRES_NEW` (o un bean auxiliar `TareaEstadoService`), y la operación de negocio en otra transacción que pueda deshacerse entera.
+  2. En `TareaScheduler`, envolver cada `ejecutar` en `try/catch` y registrar con `log.error("...{}", id, e)`.
+  3. Evitar ejecuciones dobles: cambio de estado `PENDIENTE → EN_PROCESO` con bloqueo optimista (`@Version`) o `UPDATE ... WHERE estado = 'PENDIENTE'`.
+- **Aceptación**: test de integración **sin** `@Transactional` en clase que programa un EMBOTELLADO con stock insuficiente y comprueba: tarea en `ERROR` con `errorDetalle`, stock intacto, siguiente tarea de la cola ejecutada.
+
+### 1.2 Validación de tareas según su tipo — HECHO
+
+> Resuelto: `@TareaRequestValida` (validador `TareaRequestValidator`) exige `barricaId` en VACIADO, LLENADO, LIMPIADO y QUIMICOS_CONTROLES, y todos los datos del embotellado en EMBOTELLADO, con cantidad entera de botellas; cada campo que falta sale en `errores` con 400. Al crear se comprueba que la barrica existe (404 si no). Decisión: se admite `fechaProgramada` pasada, se ejecuta en la siguiente pasada. Cubierto por `TareaRequestValidacionTest`, `TareaCrearIntegrationTest` y `TareaServiceTest`. Pendiente: en EMBOTELLADO no se comprueba al crear que existan vino, corcho, cánula y etiquetas; si faltan, la tarea acaba en ERROR al ejecutarse.
+- **Problema**: `TareaRequest` solo exige `tipo` y `fechaProgramada`. Se puede programar un VACIADO sin `barricaId` o un EMBOTELLADO sin vino/corcho/etiquetas; el fallo aparece al ejecutar, no al crear.
+- **Cambio**: validación por tipo al crear (validador de clase `@ValidTareaRequest` o comprobación en `crear`):
+  - VACIADO, LLENADO, LIMPIADO, QUIMICOS_CONTROLES → `barricaId` obligatorio y existente.
+  - EMBOTELLADO → `vinoId`, `corchoId`, `canulaId`, etiquetas, `tipoUvaId`, `tipoVinoId` y `cantidad > 0` obligatorios.
+  - `fechaProgramada` no anterior a ahora (o permitirlo explícitamente como "ejecutar en la próxima pasada").
+- **Aceptación**: `POST /api/tareas` incompleto devuelve 400 con la lista de campos.
+
+### 1.3 Campo `cantidad` con doble significado en tareas — HECHO
+
+> Resuelto: `cantidad` se sustituye en entidad, `TareaRequest` y `TareaResponse` por `litros` (LLENADO), `cantidadBotellas` (Integer, EMBOTELLADO) y `litrosPorBotella` (EMBOTELLADO, columna con escala 3). El validador rechaza cada magnitud en los tipos donde no se usa, en vez de ignorarla. Una tarea de embotellado sin botellas queda en ERROR en lugar de embotellar 0. Cambio de contrato de `/api/tareas` (sin consumidores todavía en el frontend). Cubierto por `TareaRequestValidacionTest`, `ValidacionCantidadesTest`, `TareaServiceTest` y `TareaIntegrationTest` (embotellado de 375 ml).
+>
+> Detectado y resuelto después: las columnas `BigDecimal` sin `scale` usan escala 2, y `Barrica.cantidad` redondeaba (99,625 L se guardaba como 99,63 L). Ahora las columnas de litros (`Barrica.capacidad`, `cantidad`, `umbralWarning` y `TareaProgramada.litros`) tienen `precision = 12, scale = 3`. Cubierto por `EmbotellarIntegrationTest` y `TareaIntegrationTest`, que releen de la base de datos. `V1__esquema_inicial.sql` (tarea 0.3) ya las crea como `NUMERIC(12,3)`.
+- **Problema**: en `TareaProgramada.cantidad` (BigDecimal) significa litros para LLENADO y número de botellas para EMBOTELLADO (`intValue()` trunca decimales sin avisar).
+- **Cambio**: separar en `litros` (BigDecimal) y `cantidadBotellas` (Integer), o documentar y validar que en EMBOTELLADO sea entero positivo. Añadir también `litrosPorBotella` para que la tarea de embotellado no quede fija en 0,75 L.
+- **Aceptación**: una tarea EMBOTELLADO de botellas de 375 ml descuenta los litros correctos.
+
+### 1.4 Validaciones de cantidad en ventas — HECHO
+
+> Resuelto: `@Positive` en cantidad de venta, `litrosPorBotella` de embotellado, capacidad de barrica y `cantidad` de tarea; `@PositiveOrZero` en precio de venta, stocks, umbrales, graduación y coste de vino. Cubierto por `ValidacionCantidadesTest` y `VentaValidacionIntegrationTest`. Pendiente: no se valida que la cantidad de una barrica no supere su capacidad al crearla o editarla, y los métodos `decrementarCantidad` no rechazan valores negativos si se les llama desde código interno.
+- **Problema**: `VentaRequest.cantidad` (`venta/VentaRequest.java:9`) solo tiene `@NotNull`. Una venta con cantidad negativa pasa la comprobación de stock y **aumenta** las botellas. Lo mismo con `precioUnitario` negativo.
+- **Cambio**: `@Positive` en `cantidad` y `@PositiveOrZero` en `precioUnitario`. Revisar el resto de `Request` con cantidades (corcho, cánula, etiqueta, barrica…) y aplicar lo mismo.
+- **Aceptación**: tests de validación devuelven 400 para valores negativos.
+
+### 1.5 Embotellado: datos derivados y trazabilidad — HECHO
+
+> Resuelto:
+> - `Vino` tiene `tipoUvaId`, `tipoVinoId` y `loteId`. El embotellado copia los tipos del vino a la botella; ya no se piden en `EmbotellarRequest` ni en las tareas de embotellado. Esto arregla además el frontend, que enviaba esos campos a `null` y recibía 400.
+> - Se rechaza con 409 una etiqueta en la posición equivocada (o la misma en los dos huecos) y un vino sin barrica.
+> - `BotellaService.create` genera `BOT-000123` si no llega código, y `update` sin código conserva el anterior.
+> - Frontend: el formulario de vinos tiene desplegables de tipo de uva, tipo de vino y lote; el embotellado muestra el error del backend y el código de la botella.
+> - Cubierto por `EmbotellarServiceTest`, `BotellaServiceTest` y `EmbotellarIntegrationTest`; comprobado con el jar y peticiones HTTP.
+>
+> Pendiente: no se comprueba que existan el tipo de uva, el tipo de vino ni el lote al guardar un vino. Un código `BOT-…` puesto a mano en otra entidad chocaría con el generado (lo resuelve la unicidad global de la tarea 1.7).
+- **Problema**:
+  - `tipoUvaId` y `tipoVinoId` vienen del cliente (`accion/application/EmbotellarServiceImpl.java:63,66`) en vez de salir del vino o del lote; pueden contradecir al vino.
+  - La botella creada no tiene `codigoBarras`, así que no se puede escanear aunque el escáner la busca.
+  - No se comprueba que la etiqueta delantera sea `DELANTERA` ni la trasera `TRASERA`.
+  - `Vino` no se relaciona con `Lote`, así que no hay trazabilidad cosecha → barrica → botella.
+- **Cambio**:
+  1. Añadir `loteId` y `tipoVinoId` / `tipoUvaId` a `Vino` (o derivarlos del lote) y dejar de pedirlos en `EmbotellarRequest`.
+  2. Generar `codigoBarras` al crear la botella (p. ej. `BOT-{vinoId}-{fecha}-{id}`) o aceptarlo en la petición.
+  3. Validar la posición de cada etiqueta.
+- **Aceptación**: embotellar con una etiqueta trasera en el hueco delantero devuelve 409; la botella creada se encuentra por `/api/escaneo/{codigo}`.
+
+### 1.6 Llenado de barrica sin vino asociado — HECHO
+
+> Resuelto con el modelo `Barrica.vinoId` (vino que contiene ahora la barrica; un vino puede estar en varias):
+> - `Vino.barricaId` desaparece de la entidad, los DTO y el formulario de vinos.
+> - `BarricaService.llenar(id, litros, vinoId)` fija el vino y rechaza con 409 llenar con un vino distinto si quedan litros del anterior; rellenar con el mismo se permite. `vaciar` y `limpiar` lo ponen a `null`. Crear o editar una barrica con un `vinoId` inexistente da 404.
+> - Las tareas LLENADO exigen `vinoId`; las EMBOTELLADO exigen además `barricaId`; VACIADO, LIMPIADO y QUIMICOS_CONTROLES rechazan `vinoId`. Al crear la tarea se comprueba que existan la barrica y el vino (404).
+> - `EmbotellarRequest` lleva `barricaId` y el embotellado rechaza con 409 una barrica que no contiene ese vino (por ejemplo, ya vaciada). `calcularOpciones` devuelve `barricas`: cada barrica del vino con litros y sus tamaños posibles (cambia el JSON de `/api/acciones/embotellar/opciones`).
+> - Frontend: columna y desplegable de vino en barricas (y la edición ya no borra las fechas de llenado y vaciado); el embotellado pide la barrica, la elige sola si solo hay una, y ahora sí muestra el resultado (antes la recarga lo borraba).
+> - Cubierto por `BarricaServiceTest`, `EmbotellarServiceTest`, `EmbotellarIntegrationTest` (aceptación: tras vaciar, la barrica deja de ofrecerse y no se puede embotellar de ella), `TareaIntegrationTest`, `TareaServiceTest` y `TareaRequestValidacionTest`; comprobado con el jar y peticiones HTTP.
+>
+> Pendiente: borrar un vino no comprueba si alguna barrica lo contiene (el módulo `vino` no puede llamar a `barrica` sin crear un ciclo; habría que resolverlo con un evento o comprobarlo desde la barrica). El esquema de la tarea 0.3 ya refleja el modelo (`barrica.vino_id`, sin `vino.barrica_id`).
+- **Problema**: `llenar` solo cambia litros; no registra qué vino entra. La relación vive en `Vino.barricaId`, y una barrica vacía sigue apuntada por su vino anterior.
+- **Cambio**: decidir el modelo (recomendado: `Barrica.vinoId` como vino actual, actualizado en LLENADO y puesto a `null` en VACIADO) y pedir `vinoId` en la tarea LLENADO.
+- **Aceptación**: tras VACIADO, `calcularOpciones` del vino anterior no ofrece embotellar desde esa barrica.
+
+### 1.7 Endpoint de escaneo — HECHO
+
+> Resuelto con un módulo nuevo `codigobarras`: tabla `codigo_barras` con `codigo` único y `(tipo, entidad_id)` único.
+> - Los nueve servicios con código (barrica, botella, corcho, cánula, etiqueta, lote, material auxiliar, producto enológico y vino) reservan el código al guardar, lo registran con el id y lo liberan al borrar. Un código que ya usa otra entidad, de cualquier tabla, da 409 con el tipo y el id que lo tienen.
+> - Los códigos se normalizan: sin espacios a los lados y vacío como `null`. Antes dos entidades de la misma tabla con código `""` chocaban con la restricción única.
+> - El escaneo hace una consulta al registro y después carga la entidad por id; ya no usa excepciones para saltar de tabla. Las respuestas no cambian, así que el frontend sigue igual.
+> - `GlobalExceptionHandler` traduce `DataIntegrityViolationException` (dos peticiones simultáneas con el mismo código) a 409 sin exponer el mensaje de la base de datos.
+> - Cubierto por `CodigoBarrasIntegrationTest`, `BotellaServiceTest` y `EmbotellarIntegrationTest`; comprobado con el jar y peticiones HTTP.
+>
+> Pendiente: los formularios del frontend no muestran los errores del backend, así que un 409 por código repetido deja el modal abierto sin explicación. Los `findByCodigoBarras` de cada servicio ya no los usa el escaneo; se mantienen como API.
+- **Problema**: `EscaneoController` hace hasta 9 consultas seguidas y usa `EntityNotFoundException` para saltar a la siguiente.
+- **Cambio**: métodos `Optional<...> buscarPorCodigoBarras` en cada servicio, o una tabla/índice único `codigo_barras(codigo, tipo, entidad_id)` que garantice que un código no se repite entre entidades (hoy la unicidad es solo por tabla).
+- **Aceptación**: un código repetido en dos tablas se rechaza al guardar; el escaneo hace una consulta.
+
+### 1.8 Consola H2 — HECHO
+
+> Resuelto: `SecurityConfig` abre `/h2-console/**` (y relaja `X-Frame-Options` a `SAMEORIGIN`) solo si `spring.h2.console.enabled` es true. En `prod` está a false, así que `/h2-console` pide token como el resto (401) y `X-Frame-Options` vuelve a `DENY`. Se eligió la propiedad en vez de `@Profile("!prod")` para que la regla siga a la consola en cualquier perfil. La consola sigue aceptando solo conexiones desde la propia máquina (`web-allow-others` por defecto a false). Cubierto por `ConsolaH2SeguridadTest`; comprobado con el jar: 200 con la consola activada y 401 con ella desactivada (no se ha probado el perfil `prod` real porque necesita Postgres).
+- **Problema**: `/h2-console/**` con `permitAll` (`seguridad/SecurityConfig.java:40`).
+- **Cambio**: registrar esa regla solo con el perfil local (`@Profile("!prod")`) o exigir autenticación.
+- **Aceptación**: con perfil `prod`, `/h2-console` devuelve 401/404.
+
+---
+
+## Fase 2 — API que falta en backend
+
+### 2.1 Filtros y consultas para las nuevas pantallas
+- `GET /api/tareas?estado=&tipo=&desde=&hasta=` paginado (hoy solo `findByEstado` sin paginar).
+- `GET /api/ventas?desde=&hasta=&botellaId=` y un resumen `GET /api/ventas/resumen` (unidades e importe por periodo y vino).
+- `GET /api/catalogo/{tipo}` homogéneo para que el frontend use un único componente (hoy hay un endpoint por tipo).
+- `DELETE` en catálogo con control de uso: 409 si algún registro usa ese tipo.
+
+### 2.2 Panel de alertas
+- Endpoint `GET /api/panel` con: barricas bajo umbral (`findBajoUmbral` ya existe), materiales con poco stock (añadir umbral a corcho, cánula, etiqueta), tareas en `ERROR` y tareas pendientes de hoy.
+
+---
+
+## Fase 3 — Pantallas que faltan en el frontend
+
+Todas como componentes standalone con signals, igual que las existentes, y enlazadas en `layout.component.ts` y `app.routes.ts`.
+
+### 3.1 Ventas (`/ventas`)
+- Listado paginado con filtros de fecha.
+- Alta: elegir botella (con stock visible), cantidad y precio; mostrar el error 409 de stock insuficiente.
+- Borrado con confirmación (el backend devuelve el stock).
+- Acceso rápido desde la ficha de botella y desde el escáner.
+
+### 3.2 Tareas (`/tareas`)
+- Listado con chips de estado (PENDIENTE, EN_PROCESO, COMPLETADA, ERROR, CANCELADA) y `errorDetalle` visible.
+- Formulario dinámico según tipo: campos de barrica para VACIADO/LLENADO/LIMPIADO/QUIMICOS; campos de embotellado reutilizando el asistente de `embotellar`.
+- Acciones "Ejecutar ahora" y "Cancelar" solo en `PENDIENTE`.
+- Desde el asistente de embotellado: opción "Programar" además de "Embotellar ahora".
+
+### 3.3 Catálogo (`/catalogo`)
+- Un componente genérico con pestañas por tipo (uva, vino, barrica, corcho, cánula, etiqueta, producto enológico, material auxiliar): listar, crear, renombrar y borrar.
+- Los formularios de otras entidades leen sus desplegables de aquí.
+
+### 3.4 Panel de inicio (`/panel`)
+- Alertas de la Fase 2.2. Mantener el escáner como acceso destacado.
+
+### 3.5 Escáner: ir a la ficha, no al listado
+- **Problema**: `scanner.component.ts` (`irADetalle`) navega al listado de la entidad, no a la ficha del elemento escaneado.
+- **Cambio**: rutas de detalle `/barricas/:id`, `/botellas/:id`… (o abrir el formulario de edición con el `id`) y acciones contextuales: barrica → programar tarea; botella → vender; vino → embotellar.
+
+---
+
+## Fase 4 — Pruebas y calidad
+
+- Tests de integración sin `@Transactional` de clase para los flujos con varias transacciones (tareas, embotellado con fallo, venta y borrado de venta).
+- Tests de validación (`@WebMvcTest`) de `TareaRequest`, `VentaRequest` y `EmbotellarRequest`.
+- Test de `TareaScheduler` con una tarea que falla seguida de una correcta.
+- Frontend: añadir `ng test` (hoy `package.json` no tiene script de tests) con pruebas de los servicios y del formulario dinámico de tareas.
+- Mantener `ModularityTests` en verde: los módulos nuevos (`panel`) solo usan las interfaces públicas de los demás.
+
+---
+
+## Resumen de prioridades
+
+| Prioridad | Tareas | Motivo |
+|---|---|---|
+| Alta | 1.1, 1.4, 0.2 | Pueden dejar stock o tareas en estado incorrecto, o exponer secretos |
+| Media | 0.1, 0.3, 1.2, 1.3, 1.5, 1.6, 1.8 | Necesarias para producción y coherencia de datos |
+| Media | 3.1, 3.2, 3.3 | Funcionalidad con API ya hecha pero sin pantalla |
+| Baja | 0.4, 1.7, 2.x, 3.4, 3.5, Fase 4 restante | Mejoras de rendimiento y uso |

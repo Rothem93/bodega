@@ -1,0 +1,74 @@
+import { Component } from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import { Router } from '@angular/router';
+import { AuthService } from './auth.service';
+
+@Component({
+  selector: 'app-login',
+  standalone: true,
+  imports: [FormsModule],
+  template: `
+    <div class="login-page">
+      <div class="login-card">
+        <h1>Bodega</h1>
+        <p class="subtitle">Gestión de Bodega</p>
+
+        @if (error) {
+          <div class="alert alert-error">{{ error }}</div>
+        }
+
+        <form (ngSubmit)="login()">
+          <div class="form-group">
+            <label>Usuario</label>
+            <input type="text" [(ngModel)]="username" name="username" autofocus>
+          </div>
+          <div class="form-group">
+            <label>Contraseña</label>
+            <input type="password" [(ngModel)]="password" name="password">
+          </div>
+          <button type="submit" class="btn btn-primary" style="width: 100%; margin-top: 8px" [disabled]="loading">
+            {{ loading ? 'Entrando...' : 'Entrar' }}
+          </button>
+        </form>
+      </div>
+    </div>
+  `,
+  styles: [`
+    .login-page {
+      height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    }
+    .login-card {
+      background: white;
+      padding: 40px;
+      border-radius: 12px;
+      box-shadow: 0 10px 40px rgba(0,0,0,0.2);
+      width: min(360px, 90vw);
+    }
+    h1 { text-align: center; color: #6b2fa0; margin-bottom: 4px; }
+    .subtitle { text-align: center; color: #999; margin-bottom: 24px; }
+  `]
+})
+export class LoginComponent {
+  username = '';
+  password = '';
+  error = '';
+  loading = false;
+
+  constructor(private auth: AuthService, private router: Router) {}
+
+  login() {
+    this.loading = true;
+    this.error = '';
+    this.auth.login(this.username, this.password).subscribe({
+      next: () => this.router.navigate(['/']),
+      error: () => {
+        this.error = 'Credenciales inválidas';
+        this.loading = false;
+      }
+    });
+  }
+}

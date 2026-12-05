@@ -1,0 +1,176 @@
+import { Component, OnInit, signal } from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import { CommonModule } from '@angular/common';
+import { ApiService, Page } from '../shared/api.service';
+
+interface Barrica {
+  id: number; nombre: string; capacidad: number; cantidad: number;
+  fechaLlenado: string | null; fechaVaciado: string | null;
+  graduacion: number | null; umbralWarning: number | null;
+  tipoBarricaId: number | null; vinoId: number | null; codigoBarras: string | null;
+}
+interface Vino { id: number; nombre: string; }
+type BarricaForm = Omit<Barrica, 'id'>;
+
+const FORM_VACIO: BarricaForm = {
+  nombre: '', capacidad: 0, cantidad: 0, fechaLlenado: null, fechaVaciado: null,
+  graduacion: null, umbralWarning: null, tipoBarricaId: null, vinoId: null, codigoBarras: null
+};
+
+@Component({
+  selector: 'app-barrica-list',
+  standalone: true,
+  imports: [FormsModule, CommonModule],
+  template: `
+    <div class="card">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px">
+        <h2>Barricas</h2>
+        <button class="btn btn-primary" (click)="openForm()">+ Nueva Barrica</button>
+      </div>
+
+      <div class="table-responsive"><table>
+        <thead>
+          <tr>
+            <th>Nombre</th><th>Vino</th><th>Capacidad</th><th>Cantidad</th><th>Graduación</th>
+            <th>Cód. Barras</th><th>Acciones</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (b of items(); track b.id) {
+            <tr>
+              <td>{{ b.nombre }}</td>
+              <td>{{ nombreVino(b.vinoId) }}</td>
+              <td>{{ b.capacidad }}L</td>
+              <td [style.color]="b.umbralWarning && b.cantidad <= b.umbralWarning ? '#c62828' : ''">
+                {{ b.cantidad }}L
+              </td>
+              <td>{{ b.graduacion ?? '-' }}</td>
+              <td><code>{{ b.codigoBarras ?? '-' }}</code></td>
+              <td>
+                <button class="btn btn-secondary btn-sm" (click)="openForm(b)">Editar</button>
+                <button class="btn btn-danger btn-sm" (click)="eliminar(b.id)" style="margin-left:4px">Eliminar</button>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table></div>
+
+      @if (page() && page()!.totalPages > 1) {
+        <div style="display:flex; justify-content:center; gap:8px; margin-top:16px">
+          <button class="btn btn-secondary btn-sm" [disabled]="currentPage() === 0" (click)="load(currentPage() - 1)">Anterior</button>
+          <span style="padding:4px 8px">{{ currentPage() + 1 }} / {{ page()!.totalPages }}</span>
+          <button class="btn btn-secondary btn-sm" [disabled]="currentPage() >= page()!.totalPages - 1" (click)="load(currentPage() + 1)">Siguiente</button>
+        </div>
+      }
+    </div>
+
+    @if (showForm()) {
+      <div class="modal-overlay" (click)="closeForm()">
+        <div class="modal-content" (click)="$event.stopPropagation()">
+          <div class="modal-header">
+            <h3>{{ editing() ? 'Editar' : 'Nueva' }} Barrica</h3>
+            <button class="modal-close" (click)="closeForm()">&times;</button>
+          </div>
+          <form (ngSubmit)="guardar()">
+            <div class="form-row">
+              <div class="form-group">
+                <label>Nombre *</label>
+                <input [(ngModel)]="form.nombre" name="nombre" required>
+              </div>
+              <div class="form-group">
+                <label>Código de Barras</label>
+                <input [(ngModel)]="form.codigoBarras" name="codigoBarras">
+              </div>
+            </div>
+            <div class="form-row">
+              <div class="form-group">
+                <label>Capacidad (L) *</label>
+                <input type="number" [(ngModel)]="form.capacidad" name="capacidad" required>
+              </div>
+              <div class="form-group">
+                <label>Cantidad (L) *</label>
+                <input type="number" [(ngModel)]="form.cantidad" name="cantidad" required>
+              </div>
+            </div>
+            <!-- El vino lo fijan las tareas de llenado y lo borran el vaciado y la limpieza; aquí se puede corregir. -->
+            <div class="form-group">
+              <label>Vino que contiene</label>
+              <select [(ngModel)]="form.vinoId" name="vinoId">
+                <option [ngValue]="null">- Vacía -</option>
+                @for (v of vinos(); track v.id) { <option [ngValue]="v.id">{{ v.nombre }}</option> }
+              </select>
+            </div>
+            <div class="form-row">
+              <div class="form-group">
+                <label>Graduación</label>
+                <input type="number" step="0.1" [(ngModel)]="form.graduacion" name="graduacion">
+              </div>
+              <div class="form-group">
+                <label>Umbral Warning</label>
+                <input type="number" [(ngModel)]="form.umbralWarning" name="umbralWarning">
+              </div>
+            </div>
+            <div style="display:flex; gap:8px; margin-top:16px">
+              <button type="submit" class="btn btn-primary">Guardar</button>
+              <button type="button" class="btn btn-secondary" (click)="closeForm()">Cancelar</button>
+            </div>
+          </form>
+        </div>
+      </div>
+    }
+  `
+})
+export class BarricaListComponent implements OnInit {
+  items = signal<Barrica[]>([]);
+  page = signal<Page<Barrica> | null>(null);
+  currentPage = signal(0);
+  showForm = signal(false);
+  editing = signal(false);
+  editId = 0;
+  form: BarricaForm = { ...FORM_VACIO };
+  vinos = signal<Vino[]>([]);
+
+  constructor(private api: ApiService) {}
+
+  ngOnInit() {
+    this.load(0);
+    this.api.getPage<Vino>('vinos', 0, 500).subscribe(p => this.vinos.set(p.content));
+  }
+
+  nombreVino(id: number | null): string {
+    return this.vinos().find(v => v.id === id)?.nombre ?? '-';
+  }
+
+  load(page: number) {
+    this.api.getPage<Barrica>('barricas', page).subscribe(p => {
+      this.page.set(p);
+      this.items.set(p.content);
+      this.currentPage.set(p.number);
+    });
+  }
+
+  openForm(b?: Barrica) {
+    // Al editar se conservan las fechas de llenado y vaciado; antes se enviaban a null y se perdían.
+    if (b) { const { id, ...datos } = b; this.editing.set(true); this.editId = id; this.form = { ...datos }; }
+    else { this.editing.set(false); this.form = { ...FORM_VACIO }; }
+    this.showForm.set(true);
+  }
+
+  closeForm() { this.showForm.set(false); }
+
+  guardar() {
+    const obs = this.editing()
+      ? this.api.put<Barrica>(`barricas/${this.editId}`, this.form)
+      : this.api.post<Barrica>('barricas', this.form);
+    obs.subscribe(() => {
+      this.closeForm();
+      this.load(this.currentPage());
+    });
+  }
+
+  eliminar(id: number) {
+    if (confirm('Eliminar esta barrica?')) {
+      this.api.delete(`barricas/${id}`).subscribe(() => this.load(this.currentPage()));
+    }
+  }
+}

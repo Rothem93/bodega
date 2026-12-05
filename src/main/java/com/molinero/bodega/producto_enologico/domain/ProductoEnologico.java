@@ -1,0 +1,36 @@
+package com.molinero.bodega.producto_enologico.domain;
+
+import jakarta.persistence.*;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import lombok.*;
+
+import java.time.LocalDate;
+
+@Entity
+@Table(name = "producto_enologico")
+@Getter @Setter @NoArgsConstructor @AllArgsConstructor
+public class ProductoEnologico {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    @NotBlank
+    @Column(nullable = false)
+    private String nombre;
+
+    @NotNull
+    @Column(nullable = false)
+    private Integer cantidad;
+
+    private LocalDate fechaCaducidad;
+
+    private Integer umbralWarning;
+
+    @Column(name = "tipo_producto_enologico_id")
+    private Long tipoProductoEnologicoId;
+
+    @Column(name = "codigo_barras", unique = true)
+    private String codigoBarras;
+}
