@@ -1,7 +1,8 @@
-import { Component, OnInit, signal } from '@angular/core';
+import { Component, OnInit, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { CommonModule } from '@angular/common';
 import { ApiService, Page } from '../shared/api.service';
+import { CatalogoOpcionesService } from '../shared/catalogo-opciones.service';
 
 interface Barrica {
   id: number; nombre: string; capacidad: number; cantidad: number;
@@ -31,7 +32,7 @@ const FORM_VACIO: BarricaForm = {
       <div class="table-responsive"><table>
         <thead>
           <tr>
-            <th>Nombre</th><th>Vino</th><th>Capacidad</th><th>Cantidad</th><th>Graduación</th>
+            <th>Nombre</th><th>Tipo</th><th>Vino</th><th>Capacidad</th><th>Cantidad</th><th>Graduación</th>
             <th>Cód. Barras</th><th>Acciones</th>
           </tr>
         </thead>
@@ -39,6 +40,7 @@ const FORM_VACIO: BarricaForm = {
           @for (b of items(); track b.id) {
             <tr>
               <td>{{ b.nombre }}</td>
+              <td>{{ catalogo.nombre('tipos-barrica', b.tipoBarricaId) }}</td>
               <td>{{ nombreVino(b.vinoId) }}</td>
               <td>{{ b.capacidad }}L</td>
               <td [style.color]="b.umbralWarning && b.cantidad <= b.umbralWarning ? '#c62828' : ''">
@@ -92,6 +94,12 @@ const FORM_VACIO: BarricaForm = {
                 <input type="number" [(ngModel)]="form.cantidad" name="cantidad" required>
               </div>
             </div>
+            <div class="form-group"><label>Tipo</label>
+              <select [(ngModel)]="form.tipoBarricaId" name="tipoBarricaId">
+                <option [ngValue]="null">-</option>
+                @for (t of tipos(); track t.id) { <option [ngValue]="t.id">{{ t.nombre }}</option> }
+              </select>
+            </div>
             <!-- El vino lo fijan las tareas de llenado y lo borran el vaciado y la limpieza; aquí se puede corregir. -->
             <div class="form-group">
               <label>Vino que contiene</label>
@@ -121,6 +129,8 @@ const FORM_VACIO: BarricaForm = {
   `
 })
 export class BarricaListComponent implements OnInit {
+  readonly catalogo = inject(CatalogoOpcionesService);
+  readonly tipos = this.catalogo.opciones('tipos-barrica');
   items = signal<Barrica[]>([]);
   page = signal<Page<Barrica> | null>(null);
   currentPage = signal(0);

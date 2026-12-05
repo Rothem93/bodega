@@ -1,7 +1,8 @@
-import { Component, OnInit, signal } from '@angular/core';
+import { Component, OnInit, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { CommonModule } from '@angular/common';
 import { ApiService, Page } from '../shared/api.service';
+import { CatalogoOpcionesService } from '../shared/catalogo-opciones.service';
 
 interface Canula {
   id: number; nombre: string; cantidad: number; umbralWarning: number | null;
@@ -19,11 +20,12 @@ interface Canula {
         <button class="btn btn-primary" (click)="openForm()">+ Nueva Cánula</button>
       </div>
       <div class="table-responsive"><table>
-        <thead><tr><th>Nombre</th><th>Cantidad</th><th>Umbral</th><th>Cód. Barras</th><th>Acciones</th></tr></thead>
+        <thead><tr><th>Nombre</th><th>Tipo</th><th>Cantidad</th><th>Umbral</th><th>Cód. Barras</th><th>Acciones</th></tr></thead>
         <tbody>
           @for (c of items(); track c.id) {
             <tr>
               <td>{{ c.nombre }}</td>
+              <td>{{ catalogo.nombre('tipos-canula', c.tipoCanulaId) }}</td>
               <td [style.color]="c.umbralWarning && c.cantidad <= c.umbralWarning ? '#c62828' : ''">{{ c.cantidad }}</td>
               <td>{{ c.umbralWarning ?? '-' }}</td>
               <td><code>{{ c.codigoBarras ?? '-' }}</code></td>
@@ -60,6 +62,12 @@ interface Canula {
               <div class="form-group"><label>Cantidad *</label><input type="number" [(ngModel)]="form.cantidad" name="cantidad" required></div>
               <div class="form-group"><label>Umbral Warning</label><input type="number" [(ngModel)]="form.umbralWarning" name="umbralWarning"></div>
             </div>
+            <div class="form-group"><label>Tipo</label>
+              <select [(ngModel)]="form.tipoCanulaId" name="tipoCanulaId">
+                <option [ngValue]="null">-</option>
+                @for (t of tipos(); track t.id) { <option [ngValue]="t.id">{{ t.nombre }}</option> }
+              </select>
+            </div>
             <div style="display:flex; gap:8px; margin-top:16px">
               <button type="submit" class="btn btn-primary">Guardar</button>
               <button type="button" class="btn btn-secondary" (click)="closeForm()">Cancelar</button>
@@ -71,6 +79,8 @@ interface Canula {
   `
 })
 export class CanulaListComponent implements OnInit {
+  readonly catalogo = inject(CatalogoOpcionesService);
+  readonly tipos = this.catalogo.opciones('tipos-canula');
   items = signal<Canula[]>([]);
   page = signal<Page<Canula> | null>(null);
   currentPage = signal(0);

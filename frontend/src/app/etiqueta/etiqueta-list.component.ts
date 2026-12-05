@@ -1,7 +1,8 @@
-import { Component, OnInit, signal } from '@angular/core';
+import { Component, OnInit, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { CommonModule } from '@angular/common';
 import { ApiService, Page } from '../shared/api.service';
+import { CatalogoOpcionesService } from '../shared/catalogo-opciones.service';
 
 interface Etiqueta {
   id: number; nombre: string; cantidad: number; umbralWarning: number | null;
@@ -19,11 +20,12 @@ interface Etiqueta {
         <button class="btn btn-primary" (click)="openForm()">+ Nueva Etiqueta</button>
       </div>
       <div class="table-responsive"><table>
-        <thead><tr><th>Nombre</th><th>Posición</th><th>Cantidad</th><th>Umbral</th><th>Cód. Barras</th><th>Acciones</th></tr></thead>
+        <thead><tr><th>Nombre</th><th>Tipo</th><th>Posición</th><th>Cantidad</th><th>Umbral</th><th>Cód. Barras</th><th>Acciones</th></tr></thead>
         <tbody>
           @for (e of items(); track e.id) {
             <tr>
               <td>{{ e.nombre }}</td>
+              <td>{{ catalogo.nombre('tipos-etiqueta', e.tipoEtiquetaId) }}</td>
               <td>{{ e.posicion }}</td>
               <td [style.color]="e.umbralWarning && e.cantidad <= e.umbralWarning ? '#c62828' : ''">{{ e.cantidad }}</td>
               <td>{{ e.umbralWarning ?? '-' }}</td>
@@ -70,6 +72,12 @@ interface Etiqueta {
                 </select>
               </div>
             </div>
+            <div class="form-group"><label>Tipo</label>
+              <select [(ngModel)]="form.tipoEtiquetaId" name="tipoEtiquetaId">
+                <option [ngValue]="null">-</option>
+                @for (t of tipos(); track t.id) { <option [ngValue]="t.id">{{ t.nombre }}</option> }
+              </select>
+            </div>
             <div style="display:flex; gap:8px; margin-top:16px">
               <button type="submit" class="btn btn-primary">Guardar</button>
               <button type="button" class="btn btn-secondary" (click)="closeForm()">Cancelar</button>
@@ -81,6 +89,8 @@ interface Etiqueta {
   `
 })
 export class EtiquetaListComponent implements OnInit {
+  readonly catalogo = inject(CatalogoOpcionesService);
+  readonly tipos = this.catalogo.opciones('tipos-etiqueta');
   items = signal<Etiqueta[]>([]);
   page = signal<Page<Etiqueta> | null>(null);
   currentPage = signal(0);

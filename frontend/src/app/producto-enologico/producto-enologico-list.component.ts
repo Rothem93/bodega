@@ -1,7 +1,8 @@
-import { Component, OnInit, signal } from '@angular/core';
+import { Component, OnInit, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { CommonModule } from '@angular/common';
 import { ApiService, Page } from '../shared/api.service';
+import { CatalogoOpcionesService } from '../shared/catalogo-opciones.service';
 
 interface ProductoEnologico {
   id: number; nombre: string; cantidad: number; fechaCaducidad: string | null;
@@ -19,11 +20,12 @@ interface ProductoEnologico {
         <button class="btn btn-primary" (click)="openForm()">+ Nuevo Producto</button>
       </div>
       <div class="table-responsive"><table>
-        <thead><tr><th>Nombre</th><th>Cantidad</th><th>Caducidad</th><th>Umbral</th><th>Cód. Barras</th><th>Acciones</th></tr></thead>
+        <thead><tr><th>Nombre</th><th>Tipo</th><th>Cantidad</th><th>Caducidad</th><th>Umbral</th><th>Cód. Barras</th><th>Acciones</th></tr></thead>
         <tbody>
           @for (p of items(); track p.id) {
             <tr>
               <td>{{ p.nombre }}</td>
+              <td>{{ catalogo.nombre('tipos-producto-enologico', p.tipoProductoEnologicoId) }}</td>
               <td [style.color]="p.umbralWarning && p.cantidad <= p.umbralWarning ? '#c62828' : ''">{{ p.cantidad }}</td>
               <td [style.color]="esCaducado(p.fechaCaducidad) ? '#c62828' : esProximoACaducar(p.fechaCaducidad) ? '#e65100' : ''">
                 {{ p.fechaCaducidad ?? '-' }}
@@ -66,6 +68,12 @@ interface ProductoEnologico {
             <div class="form-row">
               <div class="form-group"><label>Fecha Caducidad</label><input type="date" [(ngModel)]="form.fechaCaducidad" name="fechaCaducidad"></div>
             </div>
+            <div class="form-group"><label>Tipo</label>
+              <select [(ngModel)]="form.tipoProductoEnologicoId" name="tipoProductoEnologicoId">
+                <option [ngValue]="null">-</option>
+                @for (t of tipos(); track t.id) { <option [ngValue]="t.id">{{ t.nombre }}</option> }
+              </select>
+            </div>
             <div style="display:flex; gap:8px; margin-top:16px">
               <button type="submit" class="btn btn-primary">Guardar</button>
               <button type="button" class="btn btn-secondary" (click)="closeForm()">Cancelar</button>
@@ -77,6 +85,8 @@ interface ProductoEnologico {
   `
 })
 export class ProductoEnologicoListComponent implements OnInit {
+  readonly catalogo = inject(CatalogoOpcionesService);
+  readonly tipos = this.catalogo.opciones('tipos-producto-enologico');
   items = signal<ProductoEnologico[]>([]);
   page = signal<Page<ProductoEnologico> | null>(null);
   currentPage = signal(0);

@@ -26,6 +26,7 @@ import { AuthService } from '../auth/auth.service';
         <a routerLink="/lotes" routerLinkActive="active" (click)="menuOpen.set(false)">Lotes</a>
         <a routerLink="/materiales-auxiliares" routerLinkActive="active" (click)="menuOpen.set(false)">Auxiliares</a>
         <a routerLink="/productos-enologicos" routerLinkActive="active" (click)="menuOpen.set(false)">Enológicos</a>
+        <a routerLink="/catalogo" routerLinkActive="active" (click)="menuOpen.set(false)">Catálogo</a>
         <a class="nav-logout-mobile" (click)="logout()">Salir</a>
       </div>
       <button class="btn btn-secondary btn-sm nav-logout-desktop" (click)="logout()">Salir</button>

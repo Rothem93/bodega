@@ -21,6 +21,7 @@ export const routes: Routes = [
       { path: 'materiales-auxiliares', loadComponent: () => import('./material-auxiliar/material-auxiliar-list.component').then(m => m.MaterialAuxiliarListComponent) },
       { path: 'ventas', loadComponent: () => import('./venta/venta-list.component').then(m => m.VentaListComponent) },
       { path: 'tareas', loadComponent: () => import('./tarea/tarea-list.component').then(m => m.TareaListComponent) },
+      { path: 'catalogo', loadComponent: () => import('./catalogo/catalogo.component').then(m => m.CatalogoComponent) },
       { path: 'embotellar', loadComponent: () => import('./embotellar/embotellar.component').then(m => m.EmbotellarComponent) },
     ]
   },

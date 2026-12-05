@@ -1,14 +1,14 @@
-import { Component, OnInit, signal } from '@angular/core';
+import { Component, OnInit, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { CommonModule } from '@angular/common';
 import { ApiService, Page } from '../shared/api.service';
+import { CatalogoOpcionesService, Opcion } from '../shared/catalogo-opciones.service';
 
 interface Vino {
   id: number; nombre: string; descripcion: string | null; coste: number;
   tipoUvaId: number | null; tipoVinoId: number | null; loteId: number | null;
   codigoBarras: string | null;
 }
-interface Opcion { id: number; nombre: string; }
 interface Lote { id: number; codigo: string; anoCosecha: number; }
 
 type VinoForm = Omit<Vino, 'id'>;
@@ -111,17 +111,16 @@ export class VinoListComponent implements OnInit {
   editing = signal(false);
   editId = 0;
   form: VinoForm = { ...FORM_VACIO };
-  tiposUva = signal<Opcion[]>([]);
-  tiposVino = signal<Opcion[]>([]);
+  private readonly catalogo = inject(CatalogoOpcionesService);
+  readonly tiposUva = this.catalogo.opciones('tipos-uva');
+  readonly tiposVino = this.catalogo.opciones('tipos-vino');
   lotes = signal<Lote[]>([]);
 
   constructor(private api: ApiService) {}
 
   ngOnInit() {
     this.load(0);
-    // Listas para los desplegables; el catálogo y los lotes son pequeños.
-    this.api.getPage<Opcion>('catalogo/tipos-uva', 0, 500).subscribe(p => this.tiposUva.set(p.content));
-    this.api.getPage<Opcion>('catalogo/tipos-vino', 0, 500).subscribe(p => this.tiposVino.set(p.content));
+    // Los tipos llegan del servicio de catálogo; los lotes son pocos.
     this.api.getPage<Lote>('lotes', 0, 500).subscribe(p => this.lotes.set(p.content));
   }
 

@@ -182,9 +182,11 @@ Todas como componentes standalone con signals, igual que las existentes, y enlaz
 - "Ejecutar ahora" y "Cancelar" solo en `PENDIENTE`. Si la operación falla, la tarea vuelve en ERROR (no es un error HTTP) y se muestra su detalle; un 409 (ya no está pendiente) también se muestra.
 - Asistente de embotellado: "Embotellar ahora" o "Programar" con fecha y hora, que crea la tarea EMBOTELLADO con lo elegido. Al ejecutarse se usa el stock de ese momento.
 
-### 3.3 Catálogo (`/catalogo`)
-- Un componente genérico con pestañas por tipo (uva, vino, barrica, corcho, cánula, etiqueta, producto enológico, material auxiliar): listar, crear, renombrar y borrar.
-- Los formularios de otras entidades leen sus desplegables de aquí.
+### 3.3 Catálogo (`/catalogo`) — HECHO
+- Un componente genérico con una pestaña por catálogo (salen de `GET /api/catalogo`; la elegida va en `?tipo=`): listar, añadir, renombrar en línea y borrar. Si el tipo está en uso, se muestra el 409 del backend ("está en uso (barricas: 1)").
+- `shared/catalogo-opciones.service.ts` carga cada catálogo una vez y lo comparte; la pantalla de catálogo lo refresca tras cada cambio, así los desplegables ven el cambio sin recargar.
+- Los formularios de barricas, corchos, cánulas, etiquetas, productos enológicos y materiales auxiliares tienen ahora desplegable y columna de tipo (antes no se podía fijar); vinos usa el mismo servicio. Las botellas no, porque sus tipos los copia el embotellado.
+- Pendiente: el backend admite nombres repetidos dentro de un catálogo.
 
 ### 3.4 Panel de inicio (`/panel`)
 - Alertas de la Fase 2.2. Mantener el escáner como acceso destacado.
