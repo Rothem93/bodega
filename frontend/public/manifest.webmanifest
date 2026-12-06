@@ -1,0 +1,23 @@
+{
+  "name": "Bodega - Gestión",
+  "short_name": "Bodega",
+  "description": "Inventario, barricas, embotellado, ventas y tareas de la bodega.",
+  "lang": "es",
+  "id": "/",
+  "start_url": "/panel",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#f5f5f5",
+  "theme_color": "#6b2fa0",
+  "icons": [
+    { "src": "icons/icono-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icono-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icono-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+    { "src": "icons/icono.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ],
+  "shortcuts": [
+    { "name": "Escanear", "url": "/scanner", "icons": [{ "src": "icons/icono-192.png", "sizes": "192x192" }] },
+    { "name": "Tareas", "url": "/tareas", "icons": [{ "src": "icons/icono-192.png", "sizes": "192x192" }] }
+  ]
+}

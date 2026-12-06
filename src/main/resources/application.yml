@@ -26,6 +26,10 @@ spring:
 
 server:
   port: 8080
+  # Manifest de la PWA (frontend/public/manifest.webmanifest): Tomcat no conoce la extensión y lo serviría como
+  # application/octet-stream.
+  mime-mappings:
+    webmanifest: application/manifest+json
 
 # Solo /actuator/health por web, sin detalles (estado UP/DOWN); lo usan el healthcheck de Docker y el proxy.
 management:
