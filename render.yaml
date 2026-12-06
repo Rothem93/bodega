@@ -1,0 +1,39 @@
+# Blueprint de Render: la aplicación (API + frontend) con el Dockerfile de la raíz y PostgreSQL en Neon.
+# Render > New > Blueprint > este repositorio. Las variables con sync: false se piden al crear el servicio.
+# Detalle en docs/despliegue.md, sección "Render y Neon".
+services:
+  - type: web
+    name: bodega
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    plan: free
+    region: frankfurt
+    branch: main
+    autoDeploy: true
+    healthCheckPath: /actuator/health
+    envVars:
+      # Spring escucha en 8080 (server.port); Render enruta al puerto de PORT.
+      - key: PORT
+        value: "8080"
+      # Render termina el HTTPS delante: respetar X-Forwarded-Proto/Host.
+      - key: SERVER_FORWARD_HEADERS_STRATEGY
+        value: native
+      # Neon (endpoint directo, sin -pooler): jdbc:postgresql://<host>/<db>?sslmode=require
+      - key: DB_URL
+        sync: false
+      - key: DB_USERNAME
+        sync: false
+      - key: DB_PASSWORD
+        sync: false
+      # El plan gratuito de Neon limita las conexiones.
+      - key: SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE
+        value: "5"
+      # Render genera un valor aleatorio de 256 bits (base64, más de 32 caracteres).
+      - key: BODEGA_JWT_SECRET
+        generateValue: true
+      - key: BODEGA_ADMIN_USERNAME
+        value: admin
+      # Solo se usa en el primer arranque, con la tabla usuario vacía. Después puede borrarse.
+      - key: BODEGA_ADMIN_PASSWORD
+        sync: false

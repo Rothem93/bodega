@@ -30,6 +30,22 @@ Detrás de un proxy que inspecciona TLS, pon en `.env` la ruta de su CA (`BODEGA
 
 En el Mac de desarrollo con Colima: `docker --context colima buildx build --load -t bodega .` construye la imagen. Para `docker compose` hace falta el plugin (`brew install docker-compose`). Colima solo comparte `$HOME` con su VM: los bind mounts (`./backups`, `Caddyfile`) deben estar dentro de `$HOME`.
 
+## Render y Neon
+
+Alternativa sin servidor propio: la aplicación en Render, construida con el mismo `Dockerfile`, y PostgreSQL en Neon. `render.yaml` describe el servicio (Blueprint), así que en Render no hay que configurar nada a mano salvo los secretos. Compose, Caddy y el servicio de backups no se usan: Render da el HTTPS y Neon guarda el historial de la base de datos.
+
+1. En Neon, crea un proyecto y una base de datos. En Connect, desactiva *Connection pooling* para obtener el host directo (sin `-pooler`): Flyway y Hikari van mejor sin PgBouncer delante.
+2. Convierte la URI que da Neon (`postgresql://usuario:contraseña@host/base?sslmode=require`) al formato JDBC, con el usuario y la contraseña aparte:
+   - `DB_URL`: `jdbc:postgresql://host/base?sslmode=require`
+   - `DB_USERNAME`: `usuario`
+   - `DB_PASSWORD`: `contraseña`
+3. En Render: New > Blueprint > este repositorio. Pide `DB_URL`, `DB_USERNAME`, `DB_PASSWORD` y `BODEGA_ADMIN_PASSWORD`. `BODEGA_JWT_SECRET` lo genera Render.
+4. El primer despliegue construye la imagen, Flyway crea el esquema en Neon y se crea el administrador. Después puedes borrar `BODEGA_ADMIN_PASSWORD` en Render.
+
+La web queda en `https://<servicio>.onrender.com/` y la API en `https://<servicio>.onrender.com/api`, que es la URL que hay que poner en la app (`npm run beta:android -- --api-url ...`).
+
+Despliega la rama `main` en cada push (`branch` y `autoDeploy` en `render.yaml`). Notas del plan gratuito: Render da 512 MB de memoria y duerme el servicio tras 15 minutos sin tráfico (la primera petición espera el arranque de Spring, unos 30–60 s). Neon también suspende la base inactiva y la reanuda en la primera conexión, y limita las conexiones (por eso el pool es de 5, `SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE`).
+
 ## Beta de Android
 
 ### Una vez
