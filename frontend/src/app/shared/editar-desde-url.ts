@@ -1,6 +1,7 @@
 import { inject } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { ApiService } from './api.service';
+import { ConfirmacionService } from './confirmacion.service';
 
 /**
  * Ficha de un elemento desde fuera del listado: si la URL trae {@code ?editar=ID}, carga ese elemento de
@@ -13,6 +14,7 @@ export function editarDesdeUrl<T>(recurso: string, abrir: (elemento: T) => void)
   const route = inject(ActivatedRoute);
   const router = inject(Router);
   const api = inject(ApiService);
+  const confirmacion = inject(ConfirmacionService);
   const id = Number(route.snapshot.queryParamMap.get('editar'));
   if (!id) return;
   api.get<T>(`${recurso}/${id}`).subscribe({
@@ -20,6 +22,6 @@ export function editarDesdeUrl<T>(recurso: string, abrir: (elemento: T) => void)
       abrir(elemento);
       router.navigate([], { queryParams: { editar: null }, queryParamsHandling: 'merge', replaceUrl: true });
     },
-    error: () => alert(`No se encontró el elemento #${id}.`)
+    error: () => confirmacion.avisar(`No se encontró el elemento #${id}.`)
   });
 }

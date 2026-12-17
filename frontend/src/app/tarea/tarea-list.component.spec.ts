@@ -4,6 +4,7 @@ import { HttpTestingController, provideHttpClientTesting, TestRequest } from '@a
 import { provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { TareaListComponent } from './tarea-list.component';
+import { ConfirmacionService } from '../shared/confirmacion.service';
 
 const pagina = <T>(content: T[]) => ({ content, totalElements: content.length, totalPages: 1, number: 0, size: 20 });
 const BARRICAS = [{ id: 1, nombre: 'Barrica A', capacidad: 225, cantidad: 0, vinoId: null }];
@@ -43,7 +44,7 @@ describe('TareaListComponent', () => {
       ]
     });
     http = TestBed.inject(HttpTestingController);
-    jest.spyOn(window, 'confirm').mockReturnValue(true);
+    jest.spyOn(TestBed.inject(ConfirmacionService), 'pedir').mockResolvedValue(true);
   });
 
   afterEach(() => {
@@ -113,7 +114,7 @@ describe('TareaListComponent', () => {
   it('una ejecución que acaba en ERROR muestra el motivo y lo mantiene tras recargar', async () => {
     await abrir('/tareas', [PENDIENTE]);
 
-    componente.ejecutar(PENDIENTE as never);
+    await componente.ejecutar(PENDIENTE as never);
     http.expectOne('/api/tareas/5/ejecutar').flush({
       ...PENDIENTE, estado: 'ERROR', errorDetalle: 'La cantidad a llenar (150.000) excede la capacidad de la barrica (100.000)'
     });

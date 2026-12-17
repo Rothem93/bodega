@@ -3,6 +3,7 @@ import { FormsModule } from '@angular/forms';
 import { CommonModule } from '@angular/common';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { ApiService, Page, mensajeError } from '../shared/api.service';
+import { CampoValidadoDirective } from '../shared/campo-validado.directive';
 
 interface Vino { id: number; nombre: string; }
 interface Barrica { id: number; nombre: string; cantidad: number; }
@@ -20,15 +21,15 @@ interface Opciones {
 @Component({
   selector: 'app-embotellar',
   standalone: true,
-  imports: [FormsModule, CommonModule, RouterLink],
+  imports: [CampoValidadoDirective, FormsModule, CommonModule, RouterLink],
   template: `
     <div class="card">
       <h2>Embotellado Inteligente</h2>
 
       <!-- Paso 1: Seleccionar vino -->
       <div class="form-group" style="max-width:400px; margin-bottom:20px">
-        <label>Seleccionar Vino</label>
-        <select [(ngModel)]="vinoSeleccionado" (ngModelChange)="cargarOpciones($event)">
+        <label for="embotellar-vinoSeleccionado">Seleccionar Vino</label>
+        <select id="embotellar-vinoSeleccionado" [(ngModel)]="vinoSeleccionado" (ngModelChange)="cargarOpciones($event)">
           <option [ngValue]="null">-- Seleccione un vino --</option>
           @for (v of vinos(); track v.id) {
             <option [ngValue]="v.id">{{ v.nombre }}</option>
@@ -44,8 +45,8 @@ interface Opciones {
           </div>
         } @else {
           <div class="form-group" style="max-width:400px; margin-bottom:12px">
-            <label>Barrica</label>
-            <select [(ngModel)]="barricaSeleccionada" (ngModelChange)="elegirBarrica()">
+            <label for="embotellar-barricaSeleccionada">Barrica</label>
+            <select id="embotellar-barricaSeleccionada" [(ngModel)]="barricaSeleccionada" (ngModelChange)="elegirBarrica()">
               <option [ngValue]="null">-- Seleccione una barrica --</option>
               @for (o of opciones()!.barricas; track o.barrica.id) {
                 <option [ngValue]="o">{{ o.barrica.nombre }} ({{ o.barrica.cantidad }} L)</option>
@@ -62,8 +63,8 @@ interface Opciones {
           <!-- Paso 2: Seleccionar tamano -->
           <div class="form-row">
             <div class="form-group">
-              <label>Tamaño de botella</label>
-              <select [(ngModel)]="tamanoSeleccionado" (ngModelChange)="recalcular()">
+              <label for="embotellar-tamanoSeleccionado">Tamaño de botella</label>
+              <select id="embotellar-tamanoSeleccionado" [(ngModel)]="tamanoSeleccionado" (ngModelChange)="recalcular()">
                 <option [ngValue]="null">-- Seleccione tamaño --</option>
                 @for (t of barricaSeleccionada.tamanos; track t.nombre) {
                   <option [ngValue]="t">{{ t.nombre }} (máx {{ t.maxBotellas }} botellas)</option>
@@ -76,8 +77,8 @@ interface Opciones {
             <!-- Paso 3: Seleccionar materiales -->
             <div class="form-row">
               <div class="form-group">
-                <label>Corcho</label>
-                <select [(ngModel)]="corchoId" (ngModelChange)="recalcular()">
+                <label for="embotellar-corchoId">Corcho</label>
+                <select id="embotellar-corchoId" [(ngModel)]="corchoId" (ngModelChange)="recalcular()">
                   <option [ngValue]="null">-- Seleccione --</option>
                   @for (c of opciones()!.corchos; track c.id) {
                     <option [ngValue]="c.id">{{ c.nombre }} ({{ c.cantidad }} uds)</option>
@@ -85,8 +86,8 @@ interface Opciones {
                 </select>
               </div>
               <div class="form-group">
-                <label>Cánula</label>
-                <select [(ngModel)]="canulaId" (ngModelChange)="recalcular()">
+                <label for="embotellar-canulaId">Cánula</label>
+                <select id="embotellar-canulaId" [(ngModel)]="canulaId" (ngModelChange)="recalcular()">
                   <option [ngValue]="null">-- Seleccione --</option>
                   @for (c of opciones()!.canulas; track c.id) {
                     <option [ngValue]="c.id">{{ c.nombre }} ({{ c.cantidad }} uds)</option>
@@ -96,8 +97,8 @@ interface Opciones {
             </div>
             <div class="form-row">
               <div class="form-group">
-                <label>Etiqueta Delantera</label>
-                <select [(ngModel)]="etiquetaDelanteraId" (ngModelChange)="recalcular()">
+                <label for="embotellar-etiquetaDelanteraId">Etiqueta Delantera</label>
+                <select id="embotellar-etiquetaDelanteraId" [(ngModel)]="etiquetaDelanteraId" (ngModelChange)="recalcular()">
                   <option [ngValue]="null">-- Seleccione --</option>
                   @for (e of opciones()!.etiquetasDelanteras; track e.id) {
                     <option [ngValue]="e.id">{{ e.nombre }} ({{ e.cantidad }} uds)</option>
@@ -105,8 +106,8 @@ interface Opciones {
                 </select>
               </div>
               <div class="form-group">
-                <label>Etiqueta Trasera</label>
-                <select [(ngModel)]="etiquetaTraseraId" (ngModelChange)="recalcular()">
+                <label for="embotellar-etiquetaTraseraId">Etiqueta Trasera</label>
+                <select id="embotellar-etiquetaTraseraId" [(ngModel)]="etiquetaTraseraId" (ngModelChange)="recalcular()">
                   <option [ngValue]="null">-- Seleccione --</option>
                   @for (e of opciones()!.etiquetasTraseras; track e.id) {
                     <option [ngValue]="e.id">{{ e.nombre }} ({{ e.cantidad }} uds)</option>
@@ -126,8 +127,8 @@ interface Opciones {
                 </div>
                 <div class="form-row" style="align-items:end">
                   <div class="form-group">
-                    <label>Cantidad a embotellar</label>
-                    <input type="number" [(ngModel)]="cantidadBotellas" [max]="maxEfectivo()!" min="1" style="max-width:150px">
+                    <label for="embotellar-cantidadBotellas">Cantidad a embotellar</label>
+                    <input id="embotellar-cantidadBotellas" type="number" [(ngModel)]="cantidadBotellas" [max]="maxEfectivo()!" min="1" style="max-width:150px">
                   </div>
                   <div class="form-group">
                     <button class="btn btn-primary" [disabled]="!puedeEmbotellar()" (click)="embotellar()" style="margin-bottom:2px">
@@ -138,8 +139,8 @@ interface Opciones {
                 <!-- La tarea se ejecuta con el stock que haya en ese momento: si falta, queda en ERROR con el motivo. -->
                 <div class="form-row" style="align-items:end; margin-top:8px">
                   <div class="form-group">
-                    <label>O programar para</label>
-                    <input type="datetime-local" [(ngModel)]="fechaProgramada" style="max-width:220px">
+                    <label for="embotellar-fechaProgramada">O programar para</label>
+                    <input id="embotellar-fechaProgramada" type="datetime-local" [(ngModel)]="fechaProgramada" style="max-width:220px">
                   </div>
                   <div class="form-group">
                     <button class="btn btn-secondary" [disabled]="!puedeEmbotellar() || !fechaProgramada" (click)="programar()" style="margin-bottom:2px">

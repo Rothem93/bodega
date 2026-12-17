@@ -4,6 +4,7 @@ import { CommonModule } from '@angular/common';
 import { Router, RouterLink } from '@angular/router';
 import { ApiService, mensajeError } from '../shared/api.service';
 import { NOMBRE_POR_TIPO, RUTA_POR_TIPO } from '../shared/rutas';
+import { CampoValidadoDirective } from '../shared/campo-validado.directive';
 
 interface Barrica { id: number; nombre: string; cantidad: number; capacidad: number; umbralWarning: number; }
 interface StockBajo { tipo: string; id: number; nombre: string; cantidad: number; umbralWarning: number; }
@@ -31,13 +32,14 @@ const NOMBRE_TAREA: Record<string, string> = {
 @Component({
   selector: 'app-panel',
   standalone: true,
-  imports: [FormsModule, CommonModule, RouterLink],
+  imports: [CampoValidadoDirective, FormsModule, CommonModule, RouterLink],
   template: `
     <!-- El escáner sigue siendo la entrada principal: queda arriba y con el código manual a mano. -->
     <div class="card" style="display:flex; gap:12px; align-items:center; flex-wrap:wrap; border-left:4px solid #6b2fa0">
       <a class="btn btn-primary" routerLink="/scanner" style="text-decoration:none; font-size:16px; padding:12px 20px">📷 Escanear</a>
-      <form (ngSubmit)="buscar()" style="display:flex; gap:8px; flex:1; min-width:240px">
-        <input [(ngModel)]="codigo" name="codigo" placeholder="…o escribe un código de barras">
+      <form ngNativeValidate role="search" aria-label="Buscar por código de barras" (ngSubmit)="buscar()" style="display:flex; gap:8px; flex:1; min-width:240px">
+        <input [(ngModel)]="codigo" name="codigo" aria-label="Código de barras" placeholder="…o escribe un código de barras"
+               autocomplete="off" autocapitalize="none" spellcheck="false" enterkeyhint="search">
         <button type="submit" class="btn btn-secondary" [disabled]="!codigo.trim()">Buscar</button>
       </form>
     </div>
@@ -47,11 +49,11 @@ const NOMBRE_TAREA: Record<string, string> = {
         <h2>Alertas</h2>
         <button class="btn btn-secondary btn-sm" (click)="cargar()">Actualizar</button>
       </div>
-      @if (error()) { <div class="alert alert-error">{{ error() }}</div> }
+      @if (error()) { <div class="alert alert-error" role="alert">{{ error() }}</div> }
 
       @if (panel(); as p) {
         @if (totalAlertas() === 0) {
-          <div class="alert alert-success">Todo en orden: sin stock bajo, caducidades ni tareas pendientes para hoy.</div>
+          <div class="alert alert-success" role="status">Todo en orden: sin stock bajo, caducidades ni tareas pendientes para hoy.</div>
         }
 
         @if (p.tareasConError.length) {

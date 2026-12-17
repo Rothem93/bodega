@@ -1,10 +1,13 @@
-import { Component, OnInit, computed, signal } from '@angular/core';
+import { Component, OnInit, computed, signal, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { CommonModule } from '@angular/common';
 import { SiAdminDirective } from '../auth/si-admin.directive';
 import { RouterLink } from '@angular/router';
 import { ApiService, Page, mensajeError } from '../shared/api.service';
 import { editarDesdeUrl } from '../shared/editar-desde-url';
+import { FichaModalComponent } from '../shared/ficha-modal.component';
+import { ConfirmacionService } from '../shared/confirmacion.service';
+import { CampoValidadoDirective } from '../shared/campo-validado.directive';
 
 interface Opcion { id: number; nombre: string; }
 interface Etiqueta extends Opcion { posicion: 'DELANTERA' | 'TRASERA'; }
@@ -20,14 +23,14 @@ interface Botella {
 @Component({
   selector: 'app-botella-list',
   standalone: true,
-  imports: [FormsModule, CommonModule, RouterLink, SiAdminDirective],
+  imports: [CampoValidadoDirective, FichaModalComponent, FormsModule, CommonModule, RouterLink, SiAdminDirective],
   template: `
     <div class="card">
       <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px">
         <h2>Botellas</h2>
         <button *siAdmin class="btn btn-primary" (click)="openForm()">+ Nueva Botella</button>
       </div>
-      @if (errorListado()) { <div class="alert alert-error">{{ errorListado() }}</div> }
+      @if (errorListado()) { <div class="alert alert-error" role="alert">{{ errorListado() }}</div> }
       <div class="table-responsive"><table>
         <thead><tr><th>ID</th><th>Cantidad</th><th>F. Embotellado</th><th>F. Para Venta</th><th>Vino</th><th>Cód. Barras</th><th>Acciones</th></tr></thead>
         <tbody>
@@ -62,48 +65,43 @@ interface Botella {
     </div>
 
     @if (showForm()) {
-      <div class="modal-overlay" (click)="closeForm()">
-        <div class="modal-content" (click)="$event.stopPropagation()">
-          <div class="modal-header">
-            <h3>{{ editing() ? 'Editar' : 'Nueva' }} Botella</h3>
-            <button class="modal-close" (click)="closeForm()">&times;</button>
+      <app-ficha-modal (cerrar)="closeForm()">
+        <h3>{{ editing() ? 'Editar' : 'Nueva' }} Botella</h3>
+        <form ngNativeValidate (ngSubmit)="guardar()">
+          <div class="form-row">
+            <div class="form-group"><label for="botella-cantidad">Cantidad *</label><input id="botella-cantidad" type="number" min="0" [(ngModel)]="form.cantidad" name="cantidad" required [disabled]="editing()">@if (editing()) { <small style="color:#888">El stock se cambia con una <a [routerLink]="['/movimientos']" [queryParams]="{ tipo: 'BOTELLA', entidadId: editId, accion: 'entrada' }" (click)="closeForm()">entrada o ajuste</a>, que queda en el historial.</small> }</div>
+            <div class="form-group"><label for="botella-codigoBarras">Código de Barras</label><input id="botella-codigoBarras" [(ngModel)]="form.codigoBarras" name="codigoBarras"></div>
           </div>
-          <form (ngSubmit)="guardar()">
-            <div class="form-row">
-              <div class="form-group"><label>Cantidad *</label><input type="number" [(ngModel)]="form.cantidad" name="cantidad" required [disabled]="editing()">@if (editing()) { <small style="color:#888">El stock se cambia con una <a [routerLink]="['/movimientos']" [queryParams]="{ tipo: 'BOTELLA', entidadId: editId, accion: 'entrada' }" (click)="closeForm()">entrada o ajuste</a>, que queda en el historial.</small> }</div>
-              <div class="form-group"><label>Código de Barras</label><input [(ngModel)]="form.codigoBarras" name="codigoBarras"></div>
+          <div class="form-row">
+            <div class="form-group"><label for="botella-vinoId">Vino</label>
+              <select id="botella-vinoId" [(ngModel)]="form.vinoId" name="vinoId">
+                <option [ngValue]="null">-</option>
+                @for (v of vinos(); track v.id) { <option [ngValue]="v.id">{{ v.nombre }}</option> }
+              </select>
             </div>
-            <div class="form-row">
-              <div class="form-group"><label>Vino</label>
-                <select [(ngModel)]="form.vinoId" name="vinoId">
-                  <option [ngValue]="null">-</option>
-                  @for (v of vinos(); track v.id) { <option [ngValue]="v.id">{{ v.nombre }}</option> }
-                </select>
-              </div>
-              <div class="form-group"><label>F. Para Venta</label><input type="date" [(ngModel)]="form.fechaParaVenta" name="fechaParaVenta"></div>
+            <div class="form-group"><label for="botella-fechaParaVenta">F. Para Venta</label><input id="botella-fechaParaVenta" type="date" [(ngModel)]="form.fechaParaVenta" name="fechaParaVenta"></div>
+          </div>
+          <div class="form-row">
+            <div class="form-group"><label for="botella-etiquetaDelanteraId">Etiqueta delantera</label>
+              <select id="botella-etiquetaDelanteraId" [(ngModel)]="form.etiquetaDelanteraId" name="etiquetaDelanteraId">
+                <option [ngValue]="null">-</option>
+                @for (e of delanteras(); track e.id) { <option [ngValue]="e.id">{{ e.nombre }}</option> }
+              </select>
             </div>
-            <div class="form-row">
-              <div class="form-group"><label>Etiqueta delantera</label>
-                <select [(ngModel)]="form.etiquetaDelanteraId" name="etiquetaDelanteraId">
-                  <option [ngValue]="null">-</option>
-                  @for (e of delanteras(); track e.id) { <option [ngValue]="e.id">{{ e.nombre }}</option> }
-                </select>
-              </div>
-              <div class="form-group"><label>Etiqueta trasera</label>
-                <select [(ngModel)]="form.etiquetaTraseraId" name="etiquetaTraseraId">
-                  <option [ngValue]="null">-</option>
-                  @for (e of traseras(); track e.id) { <option [ngValue]="e.id">{{ e.nombre }}</option> }
-                </select>
-              </div>
+            <div class="form-group"><label for="botella-etiquetaTraseraId">Etiqueta trasera</label>
+              <select id="botella-etiquetaTraseraId" [(ngModel)]="form.etiquetaTraseraId" name="etiquetaTraseraId">
+                <option [ngValue]="null">-</option>
+                @for (e of traseras(); track e.id) { <option [ngValue]="e.id">{{ e.nombre }}</option> }
+              </select>
             </div>
-            @if (errorForm()) { <div class="alert alert-error">{{ errorForm() }}</div> }
-            <div style="display:flex; gap:8px; margin-top:16px">
-              <button type="submit" class="btn btn-primary">Guardar</button>
-              <button type="button" class="btn btn-secondary" (click)="closeForm()">Cancelar</button>
-            </div>
-          </form>
-        </div>
-      </div>
+          </div>
+          @if (errorForm()) { <div class="alert alert-error" role="alert">{{ errorForm() }}</div> }
+          <div style="display:flex; gap:8px; margin-top:16px">
+            <button type="submit" class="btn btn-primary">Guardar</button>
+            <button type="button" class="btn btn-secondary" (click)="closeForm()">Cancelar</button>
+          </div>
+        </form>
+      </app-ficha-modal>
     }
   `
 })
@@ -127,6 +125,7 @@ export class BotellaListComponent implements OnInit {
   traseras = computed(() => this.etiquetas().filter(e => e.posicion === 'TRASERA'));
   form: any = this.emptyForm();
 
+  private readonly confirmacion = inject(ConfirmacionService);
   constructor(private api: ApiService) {
     editarDesdeUrl<Botella>('botellas', b => this.openForm(b));
   }
@@ -173,8 +172,8 @@ export class BotellaListComponent implements OnInit {
     obs.subscribe({ next: () => { this.closeForm(); this.load(this.currentPage()); }, error: err => this.errorForm.set(mensajeError(err, 'No se pudo guardar')) });
   }
 
-  eliminar(id: number) {
-    if (!confirm('Eliminar?')) return;
+  async eliminar(id: number) {
+    if (!(await this.confirmacion.pedir('¿Eliminar esta botella? No se puede deshacer.', { aceptar: 'Eliminar', peligro: true }))) return;
     this.api.delete(`botellas/${id}`).subscribe({
       next: () => { this.errorListado.set(null); this.load(this.currentPage()); },
       error: err => this.errorListado.set(mensajeError(err, 'No se pudo eliminar')),

@@ -23,27 +23,29 @@ describe('swActivo', () => {
 describe('avisarActualizaciones', () => {
   afterEach(() => jest.restoreAllMocks());
 
-  it('con versión nueva pregunta y recarga si se acepta', () => {
+  it('con versión nueva pregunta y recarga si se acepta', async () => {
     const { updates, versionUpdates } = swUpdateFalso();
     const recargar = jest.fn();
-    jest.spyOn(window, 'confirm').mockReturnValue(true);
+    const confirmar = jest.fn().mockResolvedValue(true);
 
-    avisarActualizaciones(updates, recargar);
+    avisarActualizaciones(updates, confirmar, recargar);
     versionUpdates.next({ type: 'VERSION_DETECTED', version: { hash: 'b' } } as VersionEvent);
-    expect(window.confirm).not.toHaveBeenCalled();
+    expect(confirmar).not.toHaveBeenCalled();
 
     versionUpdates.next(versionLista);
-    expect(window.confirm).toHaveBeenCalledTimes(1);
+    await Promise.resolve();
+    expect(confirmar).toHaveBeenCalledTimes(1);
     expect(recargar).toHaveBeenCalledTimes(1);
   });
 
-  it('si se rechaza el aviso no recarga', () => {
+  it('si se rechaza el aviso no recarga', async () => {
     const { updates, versionUpdates } = swUpdateFalso();
     const recargar = jest.fn();
-    jest.spyOn(window, 'confirm').mockReturnValue(false);
+    const confirmar = jest.fn().mockResolvedValue(false);
 
-    avisarActualizaciones(updates, recargar);
+    avisarActualizaciones(updates, confirmar, recargar);
     versionUpdates.next(versionLista);
+    await Promise.resolve();
 
     expect(recargar).not.toHaveBeenCalled();
   });
@@ -51,20 +53,20 @@ describe('avisarActualizaciones', () => {
   it('con la caché del worker inservible recarga sin preguntar', () => {
     const { updates, unrecoverable } = swUpdateFalso();
     const recargar = jest.fn();
-    jest.spyOn(window, 'confirm');
+    const confirmar = jest.fn();
 
-    avisarActualizaciones(updates, recargar);
+    avisarActualizaciones(updates, confirmar, recargar);
     unrecoverable.next({ type: 'UNRECOVERABLE_STATE', reason: 'x' });
 
     expect(recargar).toHaveBeenCalledTimes(1);
-    expect(window.confirm).not.toHaveBeenCalled();
+    expect(confirmar).not.toHaveBeenCalled();
   });
 
   it('sin service worker no se suscribe a nada', () => {
     const { updates, versionUpdates } = swUpdateFalso(false);
     const recargar = jest.fn();
 
-    avisarActualizaciones(updates, recargar);
+    avisarActualizaciones(updates, jest.fn(), recargar);
     versionUpdates.next(versionLista);
 
     expect(versionUpdates.observed).toBe(false);

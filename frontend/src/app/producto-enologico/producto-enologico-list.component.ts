@@ -6,6 +6,9 @@ import { RouterLink } from '@angular/router';
 import { ApiService, Page, mensajeError } from '../shared/api.service';
 import { editarDesdeUrl } from '../shared/editar-desde-url';
 import { CatalogoOpcionesService } from '../shared/catalogo-opciones.service';
+import { FichaModalComponent } from '../shared/ficha-modal.component';
+import { ConfirmacionService } from '../shared/confirmacion.service';
+import { CampoValidadoDirective } from '../shared/campo-validado.directive';
 
 interface ProductoEnologico {
   id: number; nombre: string; cantidad: number; fechaCaducidad: string | null;
@@ -15,14 +18,14 @@ interface ProductoEnologico {
 @Component({
   selector: 'app-producto-enologico-list',
   standalone: true,
-  imports: [FormsModule, CommonModule, RouterLink, SiAdminDirective],
+  imports: [CampoValidadoDirective, FichaModalComponent, FormsModule, CommonModule, RouterLink, SiAdminDirective],
   template: `
     <div class="card">
       <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px">
         <h2>Productos Enológicos</h2>
         <button *siAdmin class="btn btn-primary" (click)="openForm()">+ Nuevo Producto</button>
       </div>
-      @if (errorListado()) { <div class="alert alert-error">{{ errorListado() }}</div> }
+      @if (errorListado()) { <div class="alert alert-error" role="alert">{{ errorListado() }}</div> }
       <div class="table-responsive"><table>
         <thead><tr><th>Nombre</th><th>Tipo</th><th>Cantidad</th><th>Caducidad</th><th>Umbral</th><th>Cód. Barras</th><th>Acciones</th></tr></thead>
         <tbody>
@@ -55,38 +58,33 @@ interface ProductoEnologico {
     </div>
 
     @if (showForm()) {
-      <div class="modal-overlay" (click)="closeForm()">
-        <div class="modal-content" (click)="$event.stopPropagation()">
-          <div class="modal-header">
-            <h3>{{ editing() ? 'Editar' : 'Nuevo' }} Producto Enológico</h3>
-            <button class="modal-close" (click)="closeForm()">&times;</button>
+      <app-ficha-modal (cerrar)="closeForm()">
+        <h3>{{ editing() ? 'Editar' : 'Nuevo' }} Producto Enológico</h3>
+        <form ngNativeValidate (ngSubmit)="guardar()">
+          <div class="form-row">
+            <div class="form-group"><label for="producto-enologico-nombre">Nombre *</label><input id="producto-enologico-nombre" [(ngModel)]="form.nombre" name="nombre" required></div>
+            <div class="form-group"><label for="producto-enologico-codigoBarras">Código de Barras</label><input id="producto-enologico-codigoBarras" [(ngModel)]="form.codigoBarras" name="codigoBarras"></div>
           </div>
-          <form (ngSubmit)="guardar()">
-            <div class="form-row">
-              <div class="form-group"><label>Nombre *</label><input [(ngModel)]="form.nombre" name="nombre" required></div>
-              <div class="form-group"><label>Código de Barras</label><input [(ngModel)]="form.codigoBarras" name="codigoBarras"></div>
-            </div>
-            <div class="form-row">
-              <div class="form-group"><label>Cantidad *</label><input type="number" [(ngModel)]="form.cantidad" name="cantidad" required [disabled]="editing()">@if (editing()) { <small style="color:#888">El stock se cambia con una <a [routerLink]="['/movimientos']" [queryParams]="{ tipo: 'PRODUCTO_ENOLOGICO', entidadId: editId, accion: 'entrada' }" (click)="closeForm()">entrada o ajuste</a>, que queda en el historial.</small> }</div>
-              <div class="form-group"><label>Umbral Warning</label><input type="number" [(ngModel)]="form.umbralWarning" name="umbralWarning"></div>
-            </div>
-            <div class="form-row">
-              <div class="form-group"><label>Fecha Caducidad</label><input type="date" [(ngModel)]="form.fechaCaducidad" name="fechaCaducidad"></div>
-            </div>
-            <div class="form-group"><label>Tipo</label>
-              <select [(ngModel)]="form.tipoProductoEnologicoId" name="tipoProductoEnologicoId">
-                <option [ngValue]="null">-</option>
-                @for (t of tipos(); track t.id) { <option [ngValue]="t.id">{{ t.nombre }}</option> }
-              </select>
-            </div>
-            @if (errorForm()) { <div class="alert alert-error">{{ errorForm() }}</div> }
-            <div style="display:flex; gap:8px; margin-top:16px">
-              <button type="submit" class="btn btn-primary">Guardar</button>
-              <button type="button" class="btn btn-secondary" (click)="closeForm()">Cancelar</button>
-            </div>
-          </form>
-        </div>
-      </div>
+          <div class="form-row">
+            <div class="form-group"><label for="producto-enologico-cantidad">Cantidad *</label><input id="producto-enologico-cantidad" type="number" min="0" [(ngModel)]="form.cantidad" name="cantidad" required [disabled]="editing()">@if (editing()) { <small style="color:#888">El stock se cambia con una <a [routerLink]="['/movimientos']" [queryParams]="{ tipo: 'PRODUCTO_ENOLOGICO', entidadId: editId, accion: 'entrada' }" (click)="closeForm()">entrada o ajuste</a>, que queda en el historial.</small> }</div>
+            <div class="form-group"><label for="producto-enologico-umbralWarning">Umbral Warning</label><input id="producto-enologico-umbralWarning" type="number" min="0" [(ngModel)]="form.umbralWarning" name="umbralWarning"></div>
+          </div>
+          <div class="form-row">
+            <div class="form-group"><label for="producto-enologico-fechaCaducidad">Fecha Caducidad</label><input id="producto-enologico-fechaCaducidad" type="date" [(ngModel)]="form.fechaCaducidad" name="fechaCaducidad"></div>
+          </div>
+          <div class="form-group"><label for="producto-enologico-tipoProductoEnologicoId">Tipo</label>
+            <select id="producto-enologico-tipoProductoEnologicoId" [(ngModel)]="form.tipoProductoEnologicoId" name="tipoProductoEnologicoId">
+              <option [ngValue]="null">-</option>
+              @for (t of tipos(); track t.id) { <option [ngValue]="t.id">{{ t.nombre }}</option> }
+            </select>
+          </div>
+          @if (errorForm()) { <div class="alert alert-error" role="alert">{{ errorForm() }}</div> }
+          <div style="display:flex; gap:8px; margin-top:16px">
+            <button type="submit" class="btn btn-primary">Guardar</button>
+            <button type="button" class="btn btn-secondary" (click)="closeForm()">Cancelar</button>
+          </div>
+        </form>
+      </app-ficha-modal>
     }
   `
 })
@@ -107,6 +105,7 @@ export class ProductoEnologicoListComponent implements OnInit {
   editVersion: number | null = null;
   form = { nombre: '', cantidad: 0, fechaCaducidad: null as string | null, umbralWarning: null as number | null, tipoProductoEnologicoId: null as number | null, codigoBarras: null as string | null };
 
+  private readonly confirmacion = inject(ConfirmacionService);
   constructor(private api: ApiService) {
     editarDesdeUrl<ProductoEnologico>('productos-enologicos', p => this.openForm(p));
   }
@@ -130,8 +129,10 @@ export class ProductoEnologicoListComponent implements OnInit {
     obs.subscribe({ next: () => { this.closeForm(); this.load(this.currentPage()); }, error: err => this.errorForm.set(mensajeError(err, 'No se pudo guardar')) });
   }
 
-  eliminar(id: number) {
-    if (!confirm('Eliminar?')) return;
+  async eliminar(id: number) {
+    const nombre = this.items().find(x => x.id === id)?.nombre;
+    const mensaje = `¿Eliminar el producto${nombre ? ` «${nombre}»` : ''}? No se puede deshacer.`;
+    if (!(await this.confirmacion.pedir(mensaje, { aceptar: 'Eliminar', peligro: true }))) return;
     this.api.delete(`productos-enologicos/${id}`).subscribe({
       next: () => { this.errorListado.set(null); this.load(this.currentPage()); },
       error: err => this.errorListado.set(mensajeError(err, 'No se pudo eliminar')),

@@ -4,6 +4,8 @@ import { CommonModule } from '@angular/common';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { ApiService, Page, mensajeError } from '../shared/api.service';
 import { InfoStock, MOTIVOS, TIPOS_STOCK, TipoStock, infoStock } from '../shared/stock';
+import { FichaModalComponent } from '../shared/ficha-modal.component';
+import { CampoValidadoDirective } from '../shared/campo-validado.directive';
 
 interface Movimiento {
   id: number; tipo: TipoStock; entidadId: number; nombreEntidad: string | null; motivo: string;
@@ -20,7 +22,7 @@ const FORM_VACIO: MovimientoForm = { tipo: null, entidadId: null, cantidad: null
 @Component({
   selector: 'app-movimiento-list',
   standalone: true,
-  imports: [FormsModule, CommonModule, RouterLink],
+  imports: [CampoValidadoDirective, FichaModalComponent, FormsModule, CommonModule, RouterLink],
   template: `
     <div class="card">
       <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px; gap:8px; flex-wrap:wrap">
@@ -32,33 +34,33 @@ const FORM_VACIO: MovimientoForm = { tipo: null, entidadId: null, cantidad: null
       </div>
 
       <div class="form-row" style="align-items:end">
-        <div class="form-group"><label>Tipo</label>
-          <select [(ngModel)]="tipoFiltro" (ngModelChange)="cambiarTipoFiltro()">
+        <div class="form-group"><label for="movimiento-tipoFiltro">Tipo</label>
+          <select id="movimiento-tipoFiltro" [(ngModel)]="tipoFiltro" (ngModelChange)="cambiarTipoFiltro()">
             <option [ngValue]="null">Todos</option>
             @for (t of tipos; track t.tipo) { <option [ngValue]="t.tipo">{{ t.nombre }}</option> }
           </select>
         </div>
-        <div class="form-group"><label>Elemento</label>
-          <select [(ngModel)]="entidadFiltro" (ngModelChange)="filtrar()" [disabled]="!tipoFiltro">
+        <div class="form-group"><label for="movimiento-entidadFiltro">Elemento</label>
+          <select id="movimiento-entidadFiltro" [(ngModel)]="entidadFiltro" (ngModelChange)="filtrar()" [disabled]="!tipoFiltro">
             <option [ngValue]="null">Todos</option>
             @for (e of elementosFiltro(); track e.id) { <option [ngValue]="e.id">{{ nombreElemento(e) }}</option> }
           </select>
         </div>
-        <div class="form-group"><label>Motivo</label>
-          <select [(ngModel)]="motivoFiltro" (ngModelChange)="filtrar()">
+        <div class="form-group"><label for="movimiento-motivoFiltro">Motivo</label>
+          <select id="movimiento-motivoFiltro" [(ngModel)]="motivoFiltro" (ngModelChange)="filtrar()">
             <option [ngValue]="null">Todos</option>
             @for (m of motivos; track m[0]) { <option [ngValue]="m[0]">{{ m[1] }}</option> }
           </select>
         </div>
-        <div class="form-group"><label>Desde</label><input type="date" [(ngModel)]="desde" (ngModelChange)="filtrar()"></div>
-        <div class="form-group"><label>Hasta</label><input type="date" [(ngModel)]="hasta" (ngModelChange)="filtrar()"></div>
+        <div class="form-group"><label for="movimiento-desde">Desde</label><input id="movimiento-desde" type="date" [(ngModel)]="desde" (ngModelChange)="filtrar()"></div>
+        <div class="form-group"><label for="movimiento-hasta">Hasta</label><input id="movimiento-hasta" type="date" [(ngModel)]="hasta" (ngModelChange)="filtrar()"></div>
         <div class="form-group">
           <button class="btn btn-secondary" (click)="limpiarFiltros()" [disabled]="!hayFiltros()">Quitar filtros</button>
         </div>
       </div>
 
-      @if (aviso()) { <div class="alert alert-success">{{ aviso() }}</div> }
-      @if (errorListado()) { <div class="alert alert-error">{{ errorListado() }}</div> }
+      @if (aviso()) { <div class="alert alert-success" role="status">{{ aviso() }}</div> }
+      @if (errorListado()) { <div class="alert alert-error" role="alert">{{ errorListado() }}</div> }
 
       <div class="table-responsive"><table>
         <thead><tr><th>Fecha</th><th>Elemento</th><th>Motivo</th><th>Cambio</th><th>Queda</th><th>Usuario</th><th>Detalle</th></tr></thead>
@@ -95,59 +97,54 @@ const FORM_VACIO: MovimientoForm = { tipo: null, entidadId: null, cantidad: null
     </div>
 
     @if (modo(); as modoActual) {
-      <div class="modal-overlay" (click)="closeForm()">
-        <div class="modal-content" (click)="$event.stopPropagation()">
-          <div class="modal-header">
-            <h3>{{ modoActual === 'entrada' ? 'Entrada de mercancía' : 'Ajuste de inventario' }}</h3>
-            <button class="modal-close" (click)="closeForm()">&times;</button>
+      <app-ficha-modal (cerrar)="closeForm()">
+        <h3>{{ modoActual === 'entrada' ? 'Entrada de mercancía' : 'Ajuste de inventario' }}</h3>
+        <form ngNativeValidate (ngSubmit)="guardar()">
+          <div class="form-row">
+            <div class="form-group"><label for="movimiento-tipo">Tipo *</label>
+              <select id="movimiento-tipo" [(ngModel)]="form.tipo" name="tipo" (ngModelChange)="cambiarTipoForm()" required>
+                <option [ngValue]="null">-- Seleccione --</option>
+                @for (t of tiposForm(); track t.tipo) { <option [ngValue]="t.tipo">{{ t.nombre }}</option> }
+              </select>
+            </div>
+            <div class="form-group"><label for="movimiento-entidadId">Elemento *</label>
+              <select id="movimiento-entidadId" [(ngModel)]="form.entidadId" name="entidadId" [disabled]="!form.tipo" required>
+                <option [ngValue]="null">-- Seleccione --</option>
+                @for (e of elementosForm(); track e.id) { <option [ngValue]="e.id">{{ nombreElemento(e) }} · {{ e.cantidad }} {{ info(form.tipo)?.unidad }}</option> }
+              </select>
+            </div>
           </div>
-          <form (ngSubmit)="guardar()">
-            <div class="form-row">
-              <div class="form-group"><label>Tipo *</label>
-                <select [(ngModel)]="form.tipo" name="tipo" (ngModelChange)="cambiarTipoForm()" required>
-                  <option [ngValue]="null">-- Seleccione --</option>
-                  @for (t of tiposForm(); track t.tipo) { <option [ngValue]="t.tipo">{{ t.nombre }}</option> }
-                </select>
-              </div>
-              <div class="form-group"><label>Elemento *</label>
-                <select [(ngModel)]="form.entidadId" name="entidadId" [disabled]="!form.tipo" required>
-                  <option [ngValue]="null">-- Seleccione --</option>
-                  @for (e of elementosForm(); track e.id) { <option [ngValue]="e.id">{{ nombreElemento(e) }} · {{ e.cantidad }} {{ info(form.tipo)?.unidad }}</option> }
-                </select>
-              </div>
-            </div>
-            <div class="form-group">
-              <label>{{ modoActual === 'entrada' ? 'Cantidad que entra *' : 'Cantidad contada *' }}</label>
-              <input type="number" [min]="modoActual === 'entrada' ? 1 : 0" [step]="info(form.tipo)?.enteros === false ? 0.001 : 1"
-                     [(ngModel)]="form.cantidad" name="cantidad" required>
-              @if (stockActual() !== null) {
-                <small style="color:#888">
-                  Ahora: {{ stockActual() }} {{ info(form.tipo)?.unidad }}
-                  @if (form.cantidad !== null) {
-                    · quedará {{ resultado() | number:'1.0-3' }}
-                    @if (modoActual === 'ajuste') { ({{ diferencia() > 0 ? '+' : '' }}{{ diferencia() | number:'1.0-3' }}) }
-                  }
-                </small>
-              }
-            </div>
-            @if (modoActual === 'entrada') {
-              <div class="form-group"><label>Referencia</label>
-                <input [(ngModel)]="form.referencia" name="referencia" maxlength="255" placeholder="Albarán, proveedor…">
-              </div>
+          <div class="form-group">
+            <label for="movimiento-cantidad">{{ modoActual === 'entrada' ? 'Cantidad que entra *' : 'Cantidad contada *' }}</label>
+            <input id="movimiento-cantidad" type="number" [min]="modoActual === 'entrada' ? 1 : 0" [step]="info(form.tipo)?.enteros === false ? 0.001 : 1"
+                   [(ngModel)]="form.cantidad" name="cantidad" required>
+            @if (stockActual() !== null) {
+              <small style="color:#888">
+                Ahora: {{ stockActual() }} {{ info(form.tipo)?.unidad }}
+                @if (form.cantidad !== null) {
+                  · quedará {{ resultado() | number:'1.0-3' }}
+                  @if (modoActual === 'ajuste') { ({{ diferencia() > 0 ? '+' : '' }}{{ diferencia() | number:'1.0-3' }}) }
+                }
+              </small>
             }
-            <div class="form-group">
-              <label>{{ modoActual === 'ajuste' ? 'Motivo del ajuste *' : 'Observaciones' }}</label>
-              <textarea [(ngModel)]="form.observaciones" name="observaciones" rows="2" maxlength="500"
-                        [placeholder]="modoActual === 'ajuste' ? 'Recuento, rotura, merma…' : ''"></textarea>
+          </div>
+          @if (modoActual === 'entrada') {
+            <div class="form-group"><label for="movimiento-referencia">Referencia</label>
+              <input id="movimiento-referencia" [(ngModel)]="form.referencia" name="referencia" maxlength="255" placeholder="Albarán, proveedor…">
             </div>
-            @if (errorForm()) { <div class="alert alert-error">{{ errorForm() }}</div> }
-            <div style="display:flex; gap:8px; margin-top:16px">
-              <button type="submit" class="btn btn-primary" [disabled]="guardando() || !formValido()">Guardar</button>
-              <button type="button" class="btn btn-secondary" (click)="closeForm()">Cancelar</button>
-            </div>
-          </form>
-        </div>
-      </div>
+          }
+          <div class="form-group">
+            <label for="movimiento-observaciones">{{ modoActual === 'ajuste' ? 'Motivo del ajuste *' : 'Observaciones' }}</label>
+            <textarea id="movimiento-observaciones" [(ngModel)]="form.observaciones" name="observaciones" rows="2" maxlength="500"
+                      [placeholder]="modoActual === 'ajuste' ? 'Recuento, rotura, merma…' : ''"></textarea>
+          </div>
+          @if (errorForm()) { <div class="alert alert-error" role="alert">{{ errorForm() }}</div> }
+          <div style="display:flex; gap:8px; margin-top:16px">
+            <button type="submit" class="btn btn-primary" [disabled]="guardando() || !formValido()">Guardar</button>
+            <button type="button" class="btn btn-secondary" (click)="closeForm()">Cancelar</button>
+          </div>
+        </form>
+      </app-ficha-modal>
     }
   `
 })

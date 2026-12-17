@@ -5,6 +5,9 @@ import { SiAdminDirective } from '../auth/si-admin.directive';
 import { ApiService, Page, mensajeError } from '../shared/api.service';
 import { editarDesdeUrl } from '../shared/editar-desde-url';
 import { CatalogoOpcionesService, Opcion } from '../shared/catalogo-opciones.service';
+import { FichaModalComponent } from '../shared/ficha-modal.component';
+import { ConfirmacionService } from '../shared/confirmacion.service';
+import { CampoValidadoDirective } from '../shared/campo-validado.directive';
 
 interface Vino {
   id: number; nombre: string; descripcion: string | null; coste: number;
@@ -23,14 +26,14 @@ const FORM_VACIO: VinoForm = {
 @Component({
   selector: 'app-vino-list',
   standalone: true,
-  imports: [FormsModule, CommonModule, SiAdminDirective],
+  imports: [CampoValidadoDirective, FichaModalComponent, FormsModule, CommonModule, SiAdminDirective],
   template: `
     <div class="card">
       <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px">
         <h2>Vinos</h2>
         <button *siAdmin class="btn btn-primary" (click)="openForm()">+ Nuevo Vino</button>
       </div>
-      @if (errorListado()) { <div class="alert alert-error">{{ errorListado() }}</div> }
+      @if (errorListado()) { <div class="alert alert-error" role="alert">{{ errorListado() }}</div> }
       <div class="table-responsive"><table>
         <thead><tr><th>Nombre</th><th>Descripción</th><th>Uva</th><th>Tipo</th><th>Lote</th><th>Coste</th><th>Cód. Barras</th><th>Acciones</th></tr></thead>
         <tbody>
@@ -61,49 +64,44 @@ const FORM_VACIO: VinoForm = {
     </div>
 
     @if (showForm()) {
-      <div class="modal-overlay" (click)="closeForm()">
-        <div class="modal-content" (click)="$event.stopPropagation()">
-          <div class="modal-header">
-            <h3>{{ editing() ? 'Editar' : 'Nuevo' }} Vino</h3>
-            <button class="modal-close" (click)="closeForm()">&times;</button>
+      <app-ficha-modal (cerrar)="closeForm()">
+        <h3>{{ editing() ? 'Editar' : 'Nuevo' }} Vino</h3>
+        <form ngNativeValidate (ngSubmit)="guardar()">
+          <div class="form-row">
+            <div class="form-group"><label for="vino-nombre">Nombre *</label><input id="vino-nombre" [(ngModel)]="form.nombre" name="nombre" required></div>
+            <div class="form-group"><label for="vino-codigoBarras">Código de Barras</label><input id="vino-codigoBarras" [(ngModel)]="form.codigoBarras" name="codigoBarras"></div>
           </div>
-          <form (ngSubmit)="guardar()">
-            <div class="form-row">
-              <div class="form-group"><label>Nombre *</label><input [(ngModel)]="form.nombre" name="nombre" required></div>
-              <div class="form-group"><label>Código de Barras</label><input [(ngModel)]="form.codigoBarras" name="codigoBarras"></div>
-            </div>
-            <div class="form-group"><label>Descripción</label><textarea [(ngModel)]="form.descripcion" name="descripcion" rows="2"></textarea></div>
-            <!-- Las barricas en las que está el vino se indican en cada barrica (las fija el llenado). -->
-            <div class="form-group"><label>Coste *</label><input type="number" step="0.01" [(ngModel)]="form.coste" name="coste" required></div>
-            <!-- Tipo de uva y de vino se copian a las botellas al embotellar; el lote da la trazabilidad. -->
-            <div class="form-row">
-              <div class="form-group"><label>Tipo de uva</label>
-                <select [(ngModel)]="form.tipoUvaId" name="tipoUvaId">
-                  <option [ngValue]="null">-</option>
-                  @for (t of tiposUva(); track t.id) { <option [ngValue]="t.id">{{ t.nombre }}</option> }
-                </select>
-              </div>
-              <div class="form-group"><label>Tipo de vino</label>
-                <select [(ngModel)]="form.tipoVinoId" name="tipoVinoId">
-                  <option [ngValue]="null">-</option>
-                  @for (t of tiposVino(); track t.id) { <option [ngValue]="t.id">{{ t.nombre }}</option> }
-                </select>
-              </div>
-            </div>
-            <div class="form-group"><label>Lote de cosecha</label>
-              <select [(ngModel)]="form.loteId" name="loteId">
+          <div class="form-group"><label for="vino-descripcion">Descripción</label><textarea id="vino-descripcion" [(ngModel)]="form.descripcion" name="descripcion" rows="2"></textarea></div>
+          <!-- Las barricas en las que está el vino se indican en cada barrica (las fija el llenado). -->
+          <div class="form-group"><label for="vino-coste">Coste *</label><input id="vino-coste" type="number" min="0" step="0.01" [(ngModel)]="form.coste" name="coste" required></div>
+          <!-- Tipo de uva y de vino se copian a las botellas al embotellar; el lote da la trazabilidad. -->
+          <div class="form-row">
+            <div class="form-group"><label for="vino-tipoUvaId">Tipo de uva</label>
+              <select id="vino-tipoUvaId" [(ngModel)]="form.tipoUvaId" name="tipoUvaId">
                 <option [ngValue]="null">-</option>
-                @for (l of lotes(); track l.id) { <option [ngValue]="l.id">{{ l.codigo }} ({{ l.anoCosecha }})</option> }
+                @for (t of tiposUva(); track t.id) { <option [ngValue]="t.id">{{ t.nombre }}</option> }
               </select>
             </div>
-            @if (errorForm()) { <div class="alert alert-error">{{ errorForm() }}</div> }
-            <div style="display:flex; gap:8px; margin-top:16px">
-              <button type="submit" class="btn btn-primary">Guardar</button>
-              <button type="button" class="btn btn-secondary" (click)="closeForm()">Cancelar</button>
+            <div class="form-group"><label for="vino-tipoVinoId">Tipo de vino</label>
+              <select id="vino-tipoVinoId" [(ngModel)]="form.tipoVinoId" name="tipoVinoId">
+                <option [ngValue]="null">-</option>
+                @for (t of tiposVino(); track t.id) { <option [ngValue]="t.id">{{ t.nombre }}</option> }
+              </select>
             </div>
-          </form>
-        </div>
-      </div>
+          </div>
+          <div class="form-group"><label for="vino-loteId">Lote de cosecha</label>
+            <select id="vino-loteId" [(ngModel)]="form.loteId" name="loteId">
+              <option [ngValue]="null">-</option>
+              @for (l of lotes(); track l.id) { <option [ngValue]="l.id">{{ l.codigo }} ({{ l.anoCosecha }})</option> }
+            </select>
+          </div>
+          @if (errorForm()) { <div class="alert alert-error" role="alert">{{ errorForm() }}</div> }
+          <div style="display:flex; gap:8px; margin-top:16px">
+            <button type="submit" class="btn btn-primary">Guardar</button>
+            <button type="button" class="btn btn-secondary" (click)="closeForm()">Cancelar</button>
+          </div>
+        </form>
+      </app-ficha-modal>
     }
   `
 })
@@ -124,6 +122,7 @@ export class VinoListComponent implements OnInit {
   readonly tiposVino = this.catalogo.opciones('tipos-vino');
   lotes = signal<Lote[]>([]);
 
+  private readonly confirmacion = inject(ConfirmacionService);
   constructor(private api: ApiService) {
     editarDesdeUrl<Vino>('vinos', v => this.openForm(v));
   }
@@ -160,8 +159,10 @@ export class VinoListComponent implements OnInit {
     obs.subscribe({ next: () => { this.closeForm(); this.load(this.currentPage()); }, error: err => this.errorForm.set(mensajeError(err, 'No se pudo guardar')) });
   }
 
-  eliminar(id: number) {
-    if (!confirm('Eliminar?')) return;
+  async eliminar(id: number) {
+    const nombre = this.items().find(x => x.id === id)?.nombre;
+    const mensaje = `¿Eliminar el vino${nombre ? ` «${nombre}»` : ''}? No se puede deshacer.`;
+    if (!(await this.confirmacion.pedir(mensaje, { aceptar: 'Eliminar', peligro: true }))) return;
     this.api.delete(`vinos/${id}`).subscribe({
       next: () => { this.errorListado.set(null); this.load(this.currentPage()); },
       error: err => this.errorListado.set(mensajeError(err, 'No se pudo eliminar')),

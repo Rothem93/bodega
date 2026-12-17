@@ -5,13 +5,14 @@ import { ApiService } from '../shared/api.service';
 import { ActivatedRoute, Router } from '@angular/router';
 import { RUTA_POR_TIPO } from '../shared/rutas';
 import { Capacitor } from '@capacitor/core';
+import { CampoValidadoDirective } from '../shared/campo-validado.directive';
 
 declare const Html5Qrcode: any;
 
 @Component({
   selector: 'app-scanner',
   standalone: true,
-  imports: [FormsModule, CommonModule],
+  imports: [CampoValidadoDirective, FormsModule, CommonModule],
   template: `
     <div class="card">
       <h2>Escanear Código de Barras</h2>
@@ -31,17 +32,19 @@ declare const Html5Qrcode: any;
         </div>
       }
 
-      <div class="form-group" style="margin-top: 16px">
-        <label>Código manual</label>
+      <!-- Formulario con botón de envío: Enter envía, también con teclados IME y lectores que mandan Enter. -->
+      <form ngNativeValidate role="search" aria-label="Buscar por código manual" class="form-group" style="margin-top: 16px"
+            (ngSubmit)="buscar(manualCode)">
+        <label for="scanner-manualCode">Código manual</label>
         <div style="display: flex; gap: 8px">
-          <input type="text" [(ngModel)]="manualCode" placeholder="Ingresa el código de barras..."
-                 (keyup.enter)="buscar(manualCode)">
-          <button class="btn btn-primary" (click)="buscar(manualCode)" [disabled]="!manualCode">Buscar</button>
+          <input id="scanner-manualCode" type="text" [(ngModel)]="manualCode" name="manualCode" placeholder="Ingresa el código de barras..."
+                 autocomplete="off" autocapitalize="none" spellcheck="false" enterkeyhint="search">
+          <button type="submit" class="btn btn-primary" [disabled]="!manualCode">Buscar</button>
         </div>
-      </div>
+      </form>
 
       @if (error()) {
-        <div class="alert alert-error" style="margin-top: 16px">{{ error() }}</div>
+        <div class="alert alert-error" role="alert" style="margin-top: 16px">{{ error() }}</div>
       }
 
       @if (resultado()) {

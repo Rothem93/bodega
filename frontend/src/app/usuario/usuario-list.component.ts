@@ -3,6 +3,8 @@ import { FormsModule } from '@angular/forms';
 import { CommonModule } from '@angular/common';
 import { ApiService, mensajeError } from '../shared/api.service';
 import { AuthService, Rol } from '../auth/auth.service';
+import { FichaModalComponent } from '../shared/ficha-modal.component';
+import { CampoValidadoDirective } from '../shared/campo-validado.directive';
 
 interface Usuario { id: number; username: string; nombre: string | null; rol: Rol; activo: boolean; fechaAlta: string; }
 type Modo = 'nuevo' | 'editar' | 'password';
@@ -17,14 +19,14 @@ const ROLES: { valor: Rol; nombre: string; descripcion: string }[] = [
 @Component({
   selector: 'app-usuario-list',
   standalone: true,
-  imports: [FormsModule, CommonModule],
+  imports: [CampoValidadoDirective, FichaModalComponent, FormsModule, CommonModule],
   template: `
     <div class="card">
       <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px">
         <h2>Usuarios</h2>
         <button class="btn btn-primary" (click)="abrir('nuevo')">+ Nuevo usuario</button>
       </div>
-      @if (errorListado()) { <div class="alert alert-error">{{ errorListado() }}</div> }
+      @if (errorListado()) { <div class="alert alert-error" role="alert">{{ errorListado() }}</div> }
       <div class="table-responsive"><table>
         <thead><tr><th>Usuario</th><th>Nombre</th><th>Rol</th><th>Estado</th><th>Alta</th><th>Acciones</th></tr></thead>
         <tbody>
@@ -46,50 +48,45 @@ const ROLES: { valor: Rol; nombre: string; descripcion: string }[] = [
     </div>
 
     @if (modo(); as m) {
-      <div class="modal-overlay" (click)="cerrar()">
-        <div class="modal-content" (click)="$event.stopPropagation()">
-          <div class="modal-header">
-            <h3>{{ m === 'nuevo' ? 'Nuevo usuario' : m === 'editar' ? 'Editar ' + form.username : 'Contraseña de ' + form.username }}</h3>
-            <button class="modal-close" (click)="cerrar()">&times;</button>
-          </div>
-          <form (ngSubmit)="guardar()">
-            @if (m === 'nuevo') {
-              <div class="form-group"><label>Usuario *</label>
-                <input [(ngModel)]="form.username" name="username" required maxlength="50" autocomplete="off">
-                <small style="color:#888">Letras sin tildes, números, punto, guion y guion bajo.</small>
-              </div>
-            }
-            @if (m !== 'password') {
-              <div class="form-group"><label>Nombre</label><input [(ngModel)]="form.nombre" name="nombre" maxlength="100"></div>
-              <div class="form-group"><label>Rol *</label>
-                <select [(ngModel)]="form.rol" name="rol">
-                  @for (r of roles; track r.valor) { <option [ngValue]="r.valor">{{ r.nombre }}</option> }
-                </select>
-                <small style="color:#888">{{ descripcionRol(form.rol) }}</small>
-              </div>
-            }
-            @if (m === 'editar') {
-              <div class="form-group">
-                <label style="display:flex; gap:8px; align-items:center">
-                  <input type="checkbox" [(ngModel)]="form.activo" name="activo" style="width:auto"> Activo
-                </label>
-                @if (!form.activo) { <small style="color:#888">Un usuario desactivado no puede entrar y pierde la sesión al momento.</small> }
-              </div>
-            }
-            @if (m !== 'editar') {
-              <div class="form-group"><label>{{ m === 'nuevo' ? 'Contraseña *' : 'Contraseña nueva *' }}</label>
-                <input type="password" [(ngModel)]="form.password" name="password" required minlength="8" autocomplete="new-password">
-                <small style="color:#888">Mínimo 8 caracteres.@if (m === 'password') { Sus sesiones abiertas se cerrarán. }</small>
-              </div>
-            }
-            @if (errorForm()) { <div class="alert alert-error">{{ errorForm() }}</div> }
-            <div style="display:flex; gap:8px; margin-top:16px">
-              <button type="submit" class="btn btn-primary" [disabled]="guardando()">Guardar</button>
-              <button type="button" class="btn btn-secondary" (click)="cerrar()">Cancelar</button>
+      <app-ficha-modal (cerrar)="cerrar()">
+        <h3>{{ m === 'nuevo' ? 'Nuevo usuario' : m === 'editar' ? 'Editar ' + form.username : 'Contraseña de ' + form.username }}</h3>
+        <form ngNativeValidate (ngSubmit)="guardar()">
+          @if (m === 'nuevo') {
+            <div class="form-group"><label for="usuario-username">Usuario *</label>
+              <input id="usuario-username" [(ngModel)]="form.username" name="username" required maxlength="50" autocomplete="off">
+              <small style="color:#888">Letras sin tildes, números, punto, guion y guion bajo.</small>
             </div>
-          </form>
-        </div>
-      </div>
+          }
+          @if (m !== 'password') {
+            <div class="form-group"><label for="usuario-nombre">Nombre</label><input id="usuario-nombre" [(ngModel)]="form.nombre" name="nombre" maxlength="100"></div>
+            <div class="form-group"><label for="usuario-rol">Rol *</label>
+              <select id="usuario-rol" [(ngModel)]="form.rol" name="rol">
+                @for (r of roles; track r.valor) { <option [ngValue]="r.valor">{{ r.nombre }}</option> }
+              </select>
+              <small style="color:#888">{{ descripcionRol(form.rol) }}</small>
+            </div>
+          }
+          @if (m === 'editar') {
+            <div class="form-group">
+              <label style="display:flex; gap:8px; align-items:center">
+                <input type="checkbox" [(ngModel)]="form.activo" name="activo" style="width:auto"> Activo
+              </label>
+              @if (!form.activo) { <small style="color:#888">Un usuario desactivado no puede entrar y pierde la sesión al momento.</small> }
+            </div>
+          }
+          @if (m !== 'editar') {
+            <div class="form-group"><label for="usuario-password">{{ m === 'nuevo' ? 'Contraseña *' : 'Contraseña nueva *' }}</label>
+              <input id="usuario-password" type="password" [(ngModel)]="form.password" name="password" required minlength="8" autocomplete="new-password">
+              <small style="color:#888">Mínimo 8 caracteres.@if (m === 'password') { Sus sesiones abiertas se cerrarán. }</small>
+            </div>
+          }
+          @if (errorForm()) { <div class="alert alert-error" role="alert">{{ errorForm() }}</div> }
+          <div style="display:flex; gap:8px; margin-top:16px">
+            <button type="submit" class="btn btn-primary" [disabled]="guardando()">Guardar</button>
+            <button type="button" class="btn btn-secondary" (click)="cerrar()">Cancelar</button>
+          </div>
+        </form>
+      </app-ficha-modal>
     }
   `
 })

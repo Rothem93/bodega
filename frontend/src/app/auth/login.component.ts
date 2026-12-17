@@ -4,11 +4,12 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { HttpErrorResponse } from '@angular/common/http';
 import { AuthService } from './auth.service';
 import { mensajeError } from '../shared/api.service';
+import { CampoValidadoDirective } from '../shared/campo-validado.directive';
 
 @Component({
   selector: 'app-login',
   standalone: true,
-  imports: [FormsModule],
+  imports: [CampoValidadoDirective, FormsModule],
   template: `
     <div class="login-page">
       <div class="login-card">
@@ -16,20 +17,26 @@ import { mensajeError } from '../shared/api.service';
         <p class="subtitle">Gestión de Bodega</p>
 
         @if (aviso) {
-          <div class="alert alert-info">{{ aviso }}</div>
+          <div class="alert alert-info" role="status">{{ aviso }}</div>
         }
         @if (error) {
-          <div class="alert alert-error">{{ error }}</div>
+          <div class="alert alert-error" role="alert">{{ error }}</div>
         }
 
-        <form (ngSubmit)="login()">
+        <form ngNativeValidate (ngSubmit)="login()">
           <div class="form-group">
-            <label>Usuario</label>
-            <input type="text" [(ngModel)]="username" name="username" autofocus>
+            <label for="login-username">Usuario</label>
+            <input id="login-username" type="text" [(ngModel)]="username" name="username" required autofocus
+                   autocomplete="username" autocapitalize="none" spellcheck="false" enterkeyhint="next">
           </div>
           <div class="form-group">
-            <label>Contraseña</label>
-            <input type="password" [(ngModel)]="password" name="password">
+            <label for="login-password">Contraseña</label>
+            <div class="password">
+              <input id="login-password" [type]="verPassword ? 'text' : 'password'" [(ngModel)]="password" name="password"
+                     required autocomplete="current-password" enterkeyhint="go">
+              <button type="button" class="ver-password" [attr.aria-pressed]="verPassword" aria-controls="login-password"
+                      (click)="verPassword = !verPassword">{{ verPassword ? 'Ocultar' : 'Mostrar' }}</button>
+            </div>
           </div>
           <button type="submit" class="btn btn-primary" style="width: 100%; margin-top: 8px" [disabled]="loading">
             {{ loading ? 'Entrando...' : 'Entrar' }}
@@ -40,7 +47,9 @@ import { mensajeError } from '../shared/api.service';
   `,
   styles: [`
     .login-page {
-      height: 100vh;
+      min-height: 100vh;
+      min-height: 100dvh;
+      padding: 16px;
       display: flex;
       align-items: center;
       justify-content: center;
@@ -55,6 +64,11 @@ import { mensajeError } from '../shared/api.service';
     }
     h1 { text-align: center; color: #6b2fa0; margin-bottom: 4px; }
     .subtitle { text-align: center; color: #999; margin-bottom: 24px; }
+    .password { display: flex; gap: 6px; }
+    .ver-password {
+      flex-shrink: 0; padding: 0 10px; border: 1px solid #ddd; border-radius: 4px;
+      background: white; color: #555; font-size: 13px; cursor: pointer;
+    }
   `]
 })
 export class LoginComponent {
@@ -62,6 +76,8 @@ export class LoginComponent {
   password = '';
   error = '';
   loading = false;
+  /** Mostrar la contraseña en claro (botón junto al campo). */
+  verPassword = false;
 
   /** Por qué se ha vuelto al login: sesión caducada (interceptor) o contraseña cambiada (Mi cuenta). */
   aviso = '';

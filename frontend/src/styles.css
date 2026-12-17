@@ -73,9 +73,28 @@ input, select, textarea {
 }
 
 input:focus, select:focus, textarea:focus {
-  outline: none;
   border-color: #6b2fa0;
 }
+
+/* Foco visible con teclado en cualquier control (el borde morado solo no llega al contraste 3:1). */
+:focus-visible {
+  outline: 2px solid #6b2fa0;
+  outline-offset: 2px;
+}
+input:focus-visible, select:focus-visible, textarea:focus-visible { outline-offset: 0; }
+
+/* Errores de validación: solo tras interactuar con el campo o intentar enviar (CampoValidadoDirective). */
+input:user-invalid, select:user-invalid, textarea:user-invalid,
+[aria-invalid="true"] {
+  border-color: #c62828;
+}
+.campo-error {
+  display: block;
+  margin-top: 4px;
+  color: #c62828;
+  font-size: 12px;
+}
+.campo-error::before { content: "⚠ "; content: "⚠ " / ""; }
 
 .form-group {
   margin-bottom: 12px;
@@ -136,26 +155,34 @@ input:focus, select:focus, textarea:focus {
   margin: 16px 0;
 }
 
-.modal-overlay {
-  position: fixed;
-  top: 0; left: 0; right: 0; bottom: 0;
-  background: rgba(0,0,0,0.5);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  z-index: 1000;
-}
-
-.modal-content {
-  background: white;
+/* Ventanas modales: <dialog> abierto con showModal() (ModalDirective). */
+dialog.ficha-modal {
+  margin: auto;
+  border: none;
   border-radius: 8px;
   padding: 24px;
-  min-width: min(400px, 90vw);
-  max-width: 600px;
-  width: 90vw;
+  width: min(90vw, 600px);
+  max-width: none;
   max-height: 80vh;
+  max-height: 80dvh;
   overflow-y: auto;
+  /* Que el scroll dentro de la ventana no pase a la página de debajo. */
+  overscroll-behavior: contain;
+  color: inherit;
+  box-shadow: 0 10px 40px rgba(0,0,0,0.25);
 }
+dialog.ficha-modal::backdrop {
+  background: rgba(0,0,0,0.5);
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+dialog.ficha-modal[open] { animation: modal-aparecer .15s ease-out; }
+@keyframes modal-aparecer { from { opacity: 0; transform: translateY(8px); } }
+@media (prefers-reduced-motion: reduce) { dialog.ficha-modal[open] { animation: none; } }
+
+dialog.confirmacion { width: min(90vw, 420px); }
+.confirmacion p { margin-bottom: 20px; line-height: 1.4; }
+.confirmacion-botones { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
 
 .modal-header {
   display: flex;
@@ -164,7 +191,7 @@ input:focus, select:focus, textarea:focus {
   margin-bottom: 16px;
 }
 
-.modal-header h3 { margin: 0; }
+.modal-titulo h3, .modal-header h3 { margin: 0; }
 .modal-close { cursor: pointer; font-size: 24px; background: none; border: none; }
 
 .table-responsive {
@@ -181,7 +208,7 @@ input:focus, select:focus, textarea:focus {
 
   table th, table td { padding: 8px 8px; font-size: 13px; white-space: nowrap; }
 
-  .modal-content { padding: 16px; width: 95vw; min-width: unset; }
+  dialog.ficha-modal { padding: 16px; width: 95vw; }
 
   .btn { padding: 10px 16px; }
   .btn-sm { padding: 6px 12px; }

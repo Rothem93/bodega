@@ -1,8 +1,11 @@
-import { Component, OnInit, signal } from '@angular/core';
+import { Component, OnInit, signal, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { CommonModule } from '@angular/common';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { ApiService, Page, mensajeError } from '../shared/api.service';
+import { FichaModalComponent } from '../shared/ficha-modal.component';
+import { ConfirmacionService } from '../shared/confirmacion.service';
+import { CampoValidadoDirective } from '../shared/campo-validado.directive';
 
 type Estado = 'PENDIENTE' | 'EN_PROCESO' | 'COMPLETADA' | 'ERROR' | 'CANCELADA';
 type Tipo = 'VACIADO' | 'LLENADO' | 'QUIMICOS_CONTROLES' | 'LIMPIADO' | 'EMBOTELLADO';
@@ -39,7 +42,7 @@ function ahoraLocal(): string {
 @Component({
   selector: 'app-tarea-list',
   standalone: true,
-  imports: [FormsModule, CommonModule, RouterLink],
+  imports: [CampoValidadoDirective, FichaModalComponent, FormsModule, CommonModule, RouterLink],
   template: `
     <div class="card">
       <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px; gap:8px">
@@ -57,18 +60,18 @@ function ahoraLocal(): string {
         }
       </div>
       <div class="form-row" style="grid-template-columns: repeat(3, 1fr)">
-        <div class="form-group"><label>Tipo</label>
-          <select [(ngModel)]="tipo" (ngModelChange)="load(0)">
+        <div class="form-group"><label for="tarea-tipo">Tipo</label>
+          <select id="tarea-tipo" [(ngModel)]="tipo" (ngModelChange)="load(0)">
             <option [ngValue]="null">Todos</option>
             @for (t of tipos; track t.valor) { <option [ngValue]="t.valor">{{ t.nombre }}</option> }
           </select>
         </div>
-        <div class="form-group"><label>Desde</label><input type="date" [(ngModel)]="desde" (ngModelChange)="load(0)"></div>
-        <div class="form-group"><label>Hasta</label><input type="date" [(ngModel)]="hasta" (ngModelChange)="load(0)"></div>
+        <div class="form-group"><label for="tarea-desde">Desde</label><input id="tarea-desde" type="date" [(ngModel)]="desde" (ngModelChange)="load(0)"></div>
+        <div class="form-group"><label for="tarea-hasta">Hasta</label><input id="tarea-hasta" type="date" [(ngModel)]="hasta" (ngModelChange)="load(0)"></div>
       </div>
 
-      @if (aviso()) { <div class="alert alert-success">{{ aviso() }}</div> }
-      @if (errorListado()) { <div class="alert alert-error">{{ errorListado() }}</div> }
+      @if (aviso()) { <div class="alert alert-success" role="status">{{ aviso() }}</div> }
+      @if (errorListado()) { <div class="alert alert-error" role="alert">{{ errorListado() }}</div> }
 
       <div class="table-responsive"><table>
         <thead><tr><th>Programada</th><th>Tipo</th><th>Estado</th><th>Barrica</th><th style="min-width:200px">Detalle</th><th>Ejecutada</th><th>Acciones</th></tr></thead>
@@ -107,62 +110,57 @@ function ahoraLocal(): string {
     </div>
 
     @if (showForm()) {
-      <div class="modal-overlay" (click)="closeForm()">
-        <div class="modal-content" (click)="$event.stopPropagation()">
-          <div class="modal-header">
-            <h3>Programar tarea</h3>
-            <button class="modal-close" (click)="closeForm()">&times;</button>
-          </div>
-          <form (ngSubmit)="guardar()">
-            <div class="form-row">
-              <div class="form-group"><label>Tipo *</label>
-                <select [(ngModel)]="form.tipo" name="tipo" (ngModelChange)="cambiarTipo()">
-                  @for (t of tipos; track t.valor) { <option [ngValue]="t.valor">{{ t.nombre }}</option> }
-                </select>
-              </div>
-              <div class="form-group"><label>Fecha y hora *</label>
-                <input type="datetime-local" [(ngModel)]="form.fechaProgramada" name="fechaProgramada" required>
-              </div>
+      <app-ficha-modal (cerrar)="closeForm()">
+        <h3>Programar tarea</h3>
+        <form ngNativeValidate (ngSubmit)="guardar()">
+          <div class="form-row">
+            <div class="form-group"><label for="tarea-tipo-2">Tipo *</label>
+              <select id="tarea-tipo-2" [(ngModel)]="form.tipo" name="tipo" (ngModelChange)="cambiarTipo()">
+                @for (t of tipos; track t.valor) { <option [ngValue]="t.valor">{{ t.nombre }}</option> }
+              </select>
             </div>
+            <div class="form-group"><label for="tarea-fechaProgramada">Fecha y hora *</label>
+              <input id="tarea-fechaProgramada" type="datetime-local" [(ngModel)]="form.fechaProgramada" name="fechaProgramada" required>
+            </div>
+          </div>
 
-            @if (form.tipo === 'EMBOTELLADO') {
-              <!-- El embotellado necesita barrica, tamaño y materiales con stock: lo calcula el asistente. -->
-              <div class="alert alert-info">
-                Los embotellados se programan desde el asistente, que calcula las botellas posibles con el vino, la barrica y los materiales elegidos.
-              </div>
-              <a class="btn btn-primary" routerLink="/embotellar" style="text-decoration:none">Ir al asistente de embotellado</a>
-            } @else {
-              <div class="form-group"><label>Barrica *</label>
-                <select [(ngModel)]="form.barricaId" name="barricaId" required>
-                  <option [ngValue]="null">-- Seleccione una barrica --</option>
-                  @for (b of barricas(); track b.id) {
-                    <option [ngValue]="b.id">{{ b.nombre }} · {{ b.cantidad }} / {{ b.capacidad }} L{{ b.vinoId ? ' · ' + nombreVino(b.vinoId) : '' }}</option>
-                  }
-                </select>
-              </div>
-              @if (form.tipo === 'LLENADO') {
-                <div class="form-row">
-                  <div class="form-group"><label>Vino *</label>
-                    <select [(ngModel)]="form.vinoId" name="vinoId" required>
-                      <option [ngValue]="null">-- Seleccione un vino --</option>
-                      @for (v of vinos(); track v.id) { <option [ngValue]="v.id">{{ v.nombre }}</option> }
-                    </select>
-                  </div>
-                  <div class="form-group"><label>Litros</label>
-                    <input type="number" min="0.001" step="0.001" [(ngModel)]="form.litros" name="litros" placeholder="Hasta la capacidad">
-                  </div>
+          @if (form.tipo === 'EMBOTELLADO') {
+            <!-- El embotellado necesita barrica, tamaño y materiales con stock: lo calcula el asistente. -->
+            <div class="alert alert-info">
+              Los embotellados se programan desde el asistente, que calcula las botellas posibles con el vino, la barrica y los materiales elegidos.
+            </div>
+            <a class="btn btn-primary" routerLink="/embotellar" style="text-decoration:none">Ir al asistente de embotellado</a>
+          } @else {
+            <div class="form-group"><label for="tarea-barricaId">Barrica *</label>
+              <select id="tarea-barricaId" [(ngModel)]="form.barricaId" name="barricaId" required>
+                <option [ngValue]="null">-- Seleccione una barrica --</option>
+                @for (b of barricas(); track b.id) {
+                  <option [ngValue]="b.id">{{ b.nombre }} · {{ b.cantidad }} / {{ b.capacidad }} L{{ b.vinoId ? ' · ' + nombreVino(b.vinoId) : '' }}</option>
+                }
+              </select>
+            </div>
+            @if (form.tipo === 'LLENADO') {
+              <div class="form-row">
+                <div class="form-group"><label for="tarea-vinoId">Vino *</label>
+                  <select id="tarea-vinoId" [(ngModel)]="form.vinoId" name="vinoId" required>
+                    <option [ngValue]="null">-- Seleccione un vino --</option>
+                    @for (v of vinos(); track v.id) { <option [ngValue]="v.id">{{ v.nombre }}</option> }
+                  </select>
                 </div>
-              }
-              <div class="form-group"><label>Observaciones</label><textarea [(ngModel)]="form.observaciones" name="observaciones" rows="2"></textarea></div>
-              @if (errorForm()) { <div class="alert alert-error">{{ errorForm() }}</div> }
-              <div style="display:flex; gap:8px; margin-top:16px">
-                <button type="submit" class="btn btn-primary" [disabled]="guardando() || !puedeGuardar()">Programar</button>
-                <button type="button" class="btn btn-secondary" (click)="closeForm()">Cancelar</button>
+                <div class="form-group"><label for="tarea-litros">Litros</label>
+                  <input id="tarea-litros" type="number" min="0.001" step="0.001" [(ngModel)]="form.litros" name="litros" placeholder="Hasta la capacidad">
+                </div>
               </div>
             }
-          </form>
-        </div>
-      </div>
+            <div class="form-group"><label for="tarea-observaciones">Observaciones</label><textarea id="tarea-observaciones" [(ngModel)]="form.observaciones" name="observaciones" rows="2"></textarea></div>
+            @if (errorForm()) { <div class="alert alert-error" role="alert">{{ errorForm() }}</div> }
+            <div style="display:flex; gap:8px; margin-top:16px">
+              <button type="submit" class="btn btn-primary" [disabled]="guardando() || !puedeGuardar()">Programar</button>
+              <button type="button" class="btn btn-secondary" (click)="closeForm()">Cancelar</button>
+            </div>
+          }
+        </form>
+      </app-ficha-modal>
     }
   `
 })
@@ -189,6 +187,7 @@ export class TareaListComponent implements OnInit {
   errorForm = signal<string | null>(null);
   form: TareaForm = this.formVacio();
 
+  private readonly confirmacion = inject(ConfirmacionService);
   constructor(private api: ApiService, private route: ActivatedRoute, private router: Router) {}
 
   ngOnInit() {
@@ -249,13 +248,14 @@ export class TareaListComponent implements OnInit {
   }
 
   /** La ejecución es síncrona: la respuesta ya trae COMPLETADA o ERROR con su detalle. */
-  ejecutar(t: Tarea) {
-    if (!confirm(`¿Ejecutar ahora la tarea de ${this.nombreTipo(t.tipo).toLowerCase()} sobre ${this.nombreBarrica(t.barricaId)}?`)) return;
+  async ejecutar(t: Tarea) {
+    const mensaje = `¿Ejecutar ahora la tarea de ${this.nombreTipo(t.tipo).toLowerCase()} sobre ${this.nombreBarrica(t.barricaId)}?`;
+    if (!(await this.confirmacion.pedir(mensaje, { aceptar: 'Ejecutar' }))) return;
     this.accion(t, 'ejecutar', () => 'Tarea ejecutada.');
   }
 
-  cancelar(t: Tarea) {
-    if (!confirm('¿Cancelar la tarea? No se ejecutará.')) return;
+  async cancelar(t: Tarea) {
+    if (!(await this.confirmacion.pedir('¿Cancelar la tarea? No se ejecutará.', { aceptar: 'Cancelar tarea', peligro: true }))) return;
     this.accion(t, 'cancelar', () => 'Tarea cancelada.');
   }
 

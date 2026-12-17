@@ -4,6 +4,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { CorchoListComponent } from './corcho-list.component';
+import { ConfirmacionService } from '../shared/confirmacion.service';
 
 const pagina = <T>(content: T[]) => ({ content, totalElements: content.length, totalPages: 1, number: 0, size: 20 });
 const CORCHO = { id: 3, nombre: 'Natural 45mm', cantidad: 100, umbralWarning: null, tipoCorchoId: null, codigoBarras: 'C-1', version: 0 };
@@ -24,7 +25,7 @@ describe('CorchoListComponent: errores del backend', () => {
       ]
     });
     http = TestBed.inject(HttpTestingController);
-    jest.spyOn(window, 'confirm').mockReturnValue(true);
+    jest.spyOn(TestBed.inject(ConfirmacionService), 'pedir').mockResolvedValue(true);
     harness = await RouterTestingHarness.create();
     componente = await harness.navigateByUrl('/corchos', CorchoListComponent);
     http.expectOne(r => r.url === '/api/corchos').flush(pagina([CORCHO]));
@@ -86,8 +87,8 @@ describe('CorchoListComponent: errores del backend', () => {
     http.expectOne(r => r.url === '/api/corchos').flush(pagina([CORCHO]));
   });
 
-  it('eliminar un corcho en uso muestra el 409 encima del listado y no recarga', () => {
-    componente.eliminar(3);
+  it('eliminar un corcho en uso muestra el 409 encima del listado y no recarga', async () => {
+    await componente.eliminar(3);
     http.expectOne({ method: 'DELETE', url: '/api/corchos/3' }).flush(
       { detail: "No se puede borrar el corcho 'Natural 45mm': está en uso (tareas pendientes: 1)" },
       { status: 409, statusText: 'Conflict' });
@@ -96,12 +97,29 @@ describe('CorchoListComponent: errores del backend', () => {
     expect(texto()).toContain('está en uso (tareas pendientes: 1)');
   });
 
-  it('un borrado correcto limpia el aviso y recarga el listado', () => {
+  it('un borrado correcto limpia el aviso y recarga el listado', async () => {
     componente.errorListado.set('aviso anterior');
-    componente.eliminar(3);
+    await componente.eliminar(3);
     http.expectOne({ method: 'DELETE', url: '/api/corchos/3' }).flush(null);
     http.expectOne(r => r.url === '/api/corchos').flush(pagina([]));
 
     expect(componente.errorListado()).toBeNull();
+  });
+
+  it('sin confirmar no borra nada', async () => {
+    jest.spyOn(TestBed.inject(ConfirmacionService), 'pedir').mockResolvedValue(false);
+    await componente.eliminar(3);
+    http.expectNone({ method: 'DELETE' });
+  });
+
+  it('la ficha se abre en un <dialog> modal con el título como nombre accesible', () => {
+    componente.openForm();
+    harness.detectChanges();
+    const dialog = (harness.routeNativeElement as HTMLElement).querySelector('dialog.ficha-modal') as HTMLDialogElement;
+    expect(dialog).not.toBeNull();
+    expect(dialog.hasAttribute('open')).toBe(true);
+    const titulo = document.getElementById(dialog.getAttribute('aria-labelledby')!);
+    expect(titulo?.textContent).toContain('Nuevo Corcho');
+    expect(dialog.querySelector('.modal-close')?.getAttribute('aria-label')).toBe('Cerrar');
   });
 });

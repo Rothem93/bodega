@@ -6,6 +6,9 @@ import { RouterLink } from '@angular/router';
 import { ApiService, Page, mensajeError } from '../shared/api.service';
 import { editarDesdeUrl } from '../shared/editar-desde-url';
 import { CatalogoOpcionesService } from '../shared/catalogo-opciones.service';
+import { FichaModalComponent } from '../shared/ficha-modal.component';
+import { ConfirmacionService } from '../shared/confirmacion.service';
+import { CampoValidadoDirective } from '../shared/campo-validado.directive';
 
 interface Etiqueta {
   id: number; nombre: string; cantidad: number; umbralWarning: number | null;
@@ -15,14 +18,14 @@ interface Etiqueta {
 @Component({
   selector: 'app-etiqueta-list',
   standalone: true,
-  imports: [FormsModule, CommonModule, RouterLink, SiAdminDirective],
+  imports: [CampoValidadoDirective, FichaModalComponent, FormsModule, CommonModule, RouterLink, SiAdminDirective],
   template: `
     <div class="card">
       <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px">
         <h2>Etiquetas</h2>
         <button *siAdmin class="btn btn-primary" (click)="openForm()">+ Nueva Etiqueta</button>
       </div>
-      @if (errorListado()) { <div class="alert alert-error">{{ errorListado() }}</div> }
+      @if (errorListado()) { <div class="alert alert-error" role="alert">{{ errorListado() }}</div> }
       <div class="table-responsive"><table>
         <thead><tr><th>Nombre</th><th>Tipo</th><th>Posición</th><th>Cantidad</th><th>Umbral</th><th>Cód. Barras</th><th>Acciones</th></tr></thead>
         <tbody>
@@ -53,44 +56,39 @@ interface Etiqueta {
     </div>
 
     @if (showForm()) {
-      <div class="modal-overlay" (click)="closeForm()">
-        <div class="modal-content" (click)="$event.stopPropagation()">
-          <div class="modal-header">
-            <h3>{{ editing() ? 'Editar' : 'Nueva' }} Etiqueta</h3>
-            <button class="modal-close" (click)="closeForm()">&times;</button>
+      <app-ficha-modal (cerrar)="closeForm()">
+        <h3>{{ editing() ? 'Editar' : 'Nueva' }} Etiqueta</h3>
+        <form ngNativeValidate (ngSubmit)="guardar()">
+          <div class="form-row">
+            <div class="form-group"><label for="etiqueta-nombre">Nombre *</label><input id="etiqueta-nombre" [(ngModel)]="form.nombre" name="nombre" required></div>
+            <div class="form-group"><label for="etiqueta-codigoBarras">Código de Barras</label><input id="etiqueta-codigoBarras" [(ngModel)]="form.codigoBarras" name="codigoBarras"></div>
           </div>
-          <form (ngSubmit)="guardar()">
-            <div class="form-row">
-              <div class="form-group"><label>Nombre *</label><input [(ngModel)]="form.nombre" name="nombre" required></div>
-              <div class="form-group"><label>Código de Barras</label><input [(ngModel)]="form.codigoBarras" name="codigoBarras"></div>
-            </div>
-            <div class="form-row">
-              <div class="form-group"><label>Cantidad *</label><input type="number" [(ngModel)]="form.cantidad" name="cantidad" required [disabled]="editing()">@if (editing()) { <small style="color:#888">El stock se cambia con una <a [routerLink]="['/movimientos']" [queryParams]="{ tipo: 'ETIQUETA', entidadId: editId, accion: 'entrada' }" (click)="closeForm()">entrada o ajuste</a>, que queda en el historial.</small> }</div>
-              <div class="form-group"><label>Umbral Warning</label><input type="number" [(ngModel)]="form.umbralWarning" name="umbralWarning"></div>
-            </div>
-            <div class="form-row">
-              <div class="form-group">
-                <label>Posición *</label>
-                <select [(ngModel)]="form.posicion" name="posicion" required>
-                  <option value="DELANTERA">Delantera</option>
-                  <option value="TRASERA">Trasera</option>
-                </select>
-              </div>
-            </div>
-            <div class="form-group"><label>Tipo</label>
-              <select [(ngModel)]="form.tipoEtiquetaId" name="tipoEtiquetaId">
-                <option [ngValue]="null">-</option>
-                @for (t of tipos(); track t.id) { <option [ngValue]="t.id">{{ t.nombre }}</option> }
+          <div class="form-row">
+            <div class="form-group"><label for="etiqueta-cantidad">Cantidad *</label><input id="etiqueta-cantidad" type="number" min="0" [(ngModel)]="form.cantidad" name="cantidad" required [disabled]="editing()">@if (editing()) { <small style="color:#888">El stock se cambia con una <a [routerLink]="['/movimientos']" [queryParams]="{ tipo: 'ETIQUETA', entidadId: editId, accion: 'entrada' }" (click)="closeForm()">entrada o ajuste</a>, que queda en el historial.</small> }</div>
+            <div class="form-group"><label for="etiqueta-umbralWarning">Umbral Warning</label><input id="etiqueta-umbralWarning" type="number" min="0" [(ngModel)]="form.umbralWarning" name="umbralWarning"></div>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label for="etiqueta-posicion">Posición *</label>
+              <select id="etiqueta-posicion" [(ngModel)]="form.posicion" name="posicion" required>
+                <option value="DELANTERA">Delantera</option>
+                <option value="TRASERA">Trasera</option>
               </select>
             </div>
-            @if (errorForm()) { <div class="alert alert-error">{{ errorForm() }}</div> }
-            <div style="display:flex; gap:8px; margin-top:16px">
-              <button type="submit" class="btn btn-primary">Guardar</button>
-              <button type="button" class="btn btn-secondary" (click)="closeForm()">Cancelar</button>
-            </div>
-          </form>
-        </div>
-      </div>
+          </div>
+          <div class="form-group"><label for="etiqueta-tipoEtiquetaId">Tipo</label>
+            <select id="etiqueta-tipoEtiquetaId" [(ngModel)]="form.tipoEtiquetaId" name="tipoEtiquetaId">
+              <option [ngValue]="null">-</option>
+              @for (t of tipos(); track t.id) { <option [ngValue]="t.id">{{ t.nombre }}</option> }
+            </select>
+          </div>
+          @if (errorForm()) { <div class="alert alert-error" role="alert">{{ errorForm() }}</div> }
+          <div style="display:flex; gap:8px; margin-top:16px">
+            <button type="submit" class="btn btn-primary">Guardar</button>
+            <button type="button" class="btn btn-secondary" (click)="closeForm()">Cancelar</button>
+          </div>
+        </form>
+      </app-ficha-modal>
     }
   `
 })
@@ -111,6 +109,7 @@ export class EtiquetaListComponent implements OnInit {
   editVersion: number | null = null;
   form = { nombre: '', cantidad: 0, umbralWarning: null as number | null, posicion: 'DELANTERA' as string, tipoEtiquetaId: null as number | null, codigoBarras: null as string | null };
 
+  private readonly confirmacion = inject(ConfirmacionService);
   constructor(private api: ApiService) {
     editarDesdeUrl<Etiqueta>('etiquetas', e => this.openForm(e));
   }
@@ -134,8 +133,10 @@ export class EtiquetaListComponent implements OnInit {
     obs.subscribe({ next: () => { this.closeForm(); this.load(this.currentPage()); }, error: err => this.errorForm.set(mensajeError(err, 'No se pudo guardar')) });
   }
 
-  eliminar(id: number) {
-    if (!confirm('Eliminar?')) return;
+  async eliminar(id: number) {
+    const nombre = this.items().find(x => x.id === id)?.nombre;
+    const mensaje = `¿Eliminar la etiqueta${nombre ? ` «${nombre}»` : ''}? No se puede deshacer.`;
+    if (!(await this.confirmacion.pedir(mensaje, { aceptar: 'Eliminar', peligro: true }))) return;
     this.api.delete(`etiquetas/${id}`).subscribe({
       next: () => { this.errorListado.set(null); this.load(this.currentPage()); },
       error: err => this.errorListado.set(mensajeError(err, 'No se pudo eliminar')),

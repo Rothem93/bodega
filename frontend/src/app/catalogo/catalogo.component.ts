@@ -1,10 +1,12 @@
-import { Component, OnInit, signal } from '@angular/core';
+import { Component, OnInit, signal, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { CommonModule } from '@angular/common';
 import { SiAdminDirective } from '../auth/si-admin.directive';
 import { ActivatedRoute, Router } from '@angular/router';
 import { ApiService, Page, mensajeError } from '../shared/api.service';
 import { CatalogoOpcionesService, Opcion } from '../shared/catalogo-opciones.service';
+import { ConfirmacionService } from '../shared/confirmacion.service';
+import { CampoValidadoDirective } from '../shared/campo-validado.directive';
 
 interface Catalogo { ruta: string; nombre: string; }
 
@@ -12,7 +14,7 @@ interface Catalogo { ruta: string; nombre: string; }
 @Component({
   selector: 'app-catalogo',
   standalone: true,
-  imports: [FormsModule, CommonModule, SiAdminDirective],
+  imports: [CampoValidadoDirective, FormsModule, CommonModule, SiAdminDirective],
   template: `
     <div class="card">
       <h2 style="margin-bottom:16px">Catálogo</h2>
@@ -24,13 +26,13 @@ interface Catalogo { ruta: string; nombre: string; }
       </div>
 
       @if (ruta()) {
-        <form *siAdmin (ngSubmit)="crear()" style="display:flex; gap:8px; margin-bottom:12px">
+        <form ngNativeValidate *siAdmin (ngSubmit)="crear()" style="display:flex; gap:8px; margin-bottom:12px">
           <input [(ngModel)]="nuevo" name="nuevo" placeholder="Nuevo tipo…" maxlength="255">
           <button type="submit" class="btn btn-primary" [disabled]="!nuevo.trim()" style="white-space:nowrap">Añadir</button>
         </form>
 
-        @if (aviso()) { <div class="alert alert-success">{{ aviso() }}</div> }
-        @if (error()) { <div class="alert alert-error">{{ error() }}</div> }
+        @if (aviso()) { <div class="alert alert-success" role="status">{{ aviso() }}</div> }
+        @if (error()) { <div class="alert alert-error" role="alert">{{ error() }}</div> }
 
         <div class="table-responsive"><table>
           <thead><tr><th>Nombre</th><th style="width:1%">Acciones</th></tr></thead>
@@ -39,7 +41,9 @@ interface Catalogo { ruta: string; nombre: string; }
               <tr>
                 <td>
                   @if (editandoId() === t.id) {
-                    <input [(ngModel)]="nombreEditado" (keyup.enter)="renombrar(t)" (keyup.escape)="editandoId.set(null)" maxlength="255">
+                    <!-- keydown con isComposing: el Enter que confirma una composición IME no guarda. -->
+                    <input [(ngModel)]="nombreEditado" [attr.aria-label]="'Nuevo nombre de ' + t.nombre" maxlength="255"
+                           (keydown.enter)="!$any($event).isComposing && renombrar(t)" (keydown.escape)="editandoId.set(null)">
                   } @else {
                     {{ t.nombre }}
                   }
@@ -82,6 +86,7 @@ export class CatalogoComponent implements OnInit {
   nuevo = '';
   nombreEditado = '';
 
+  private readonly confirmacion = inject(ConfirmacionService);
   constructor(private api: ApiService, private opciones: CatalogoOpcionesService,
               private route: ActivatedRoute, private router: Router) {}
 
@@ -137,8 +142,8 @@ export class CatalogoComponent implements OnInit {
   }
 
   /** Si algún registro usa el tipo, el backend responde 409 diciendo cuántos y de qué. */
-  eliminar(t: Opcion) {
-    if (!confirm(`¿Eliminar '${t.nombre}'?`)) return;
+  async eliminar(t: Opcion) {
+    if (!(await this.confirmacion.pedir(`¿Eliminar «${t.nombre}»?`, { aceptar: 'Eliminar', peligro: true }))) return;
     this.api.delete(`catalogo/${this.ruta()}/${t.id}`).subscribe({
       next: () => this.cambiado(`Eliminado '${t.nombre}'.`),
       error: err => { this.aviso.set(null); this.error.set(mensajeError(err)); }

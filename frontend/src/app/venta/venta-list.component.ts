@@ -1,9 +1,12 @@
-import { Component, OnInit, computed, signal } from '@angular/core';
+import { Component, OnInit, computed, signal, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { CommonModule } from '@angular/common';
 import { SiAdminDirective } from '../auth/si-admin.directive';
 import { ActivatedRoute, Router } from '@angular/router';
 import { ApiService, Page, mensajeError } from '../shared/api.service';
+import { FichaModalComponent } from '../shared/ficha-modal.component';
+import { ConfirmacionService } from '../shared/confirmacion.service';
+import { CampoValidadoDirective } from '../shared/campo-validado.directive';
 
 interface Venta {
   id: number; fecha: string; botellaId: number; cantidad: number;
@@ -20,7 +23,7 @@ const FORM_VACIO: VentaForm = { botellaId: null, cantidad: 1, precioUnitario: nu
 @Component({
   selector: 'app-venta-list',
   standalone: true,
-  imports: [FormsModule, CommonModule, SiAdminDirective],
+  imports: [CampoValidadoDirective, FichaModalComponent, FormsModule, CommonModule, SiAdminDirective],
   template: `
     <div class="card">
       <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px">
@@ -29,10 +32,10 @@ const FORM_VACIO: VentaForm = { botellaId: null, cantidad: 1, precioUnitario: nu
       </div>
 
       <div class="form-row" style="align-items:end">
-        <div class="form-group"><label>Desde</label><input type="date" [(ngModel)]="desde" (ngModelChange)="filtrar()"></div>
-        <div class="form-group"><label>Hasta</label><input type="date" [(ngModel)]="hasta" (ngModelChange)="filtrar()"></div>
-        <div class="form-group"><label>Botella</label>
-          <select [(ngModel)]="botellaFiltro" (ngModelChange)="filtrar()">
+        <div class="form-group"><label for="venta-desde">Desde</label><input id="venta-desde" type="date" [(ngModel)]="desde" (ngModelChange)="filtrar()"></div>
+        <div class="form-group"><label for="venta-hasta">Hasta</label><input id="venta-hasta" type="date" [(ngModel)]="hasta" (ngModelChange)="filtrar()"></div>
+        <div class="form-group"><label for="venta-botellaFiltro">Botella</label>
+          <select id="venta-botellaFiltro" [(ngModel)]="botellaFiltro" (ngModelChange)="filtrar()">
             <option [ngValue]="null">Todas</option>
             @for (b of botellas(); track b.id) { <option [ngValue]="b.id">{{ etiquetaBotella(b) }}</option> }
           </select>
@@ -43,7 +46,7 @@ const FORM_VACIO: VentaForm = { botellaId: null, cantidad: 1, precioUnitario: nu
       </div>
 
       @if (resumen(); as r) {
-        <div class="alert alert-info" style="display:flex; gap:24px; flex-wrap:wrap; align-items:center">
+        <div class="alert alert-info" role="status" style="display:flex; gap:24px; flex-wrap:wrap; align-items:center">
           <span><strong>{{ r.unidades }}</strong> botellas vendidas</span>
           <span><strong>{{ r.importe | number:'1.2-2' }} €</strong> de importe</span>
           @if (r.lineas.length) {
@@ -64,7 +67,7 @@ const FORM_VACIO: VentaForm = { botellaId: null, cantidad: 1, precioUnitario: nu
         }
       }
 
-      @if (errorListado()) { <div class="alert alert-error">{{ errorListado() }}</div> }
+      @if (errorListado()) { <div class="alert alert-error" role="alert">{{ errorListado() }}</div> }
 
       <div class="table-responsive"><table>
         <thead><tr><th>Fecha</th><th>Botella</th><th>Cantidad</th><th>Precio ud.</th><th>Total</th><th>Observaciones</th><th>Acciones</th></tr></thead>
@@ -94,42 +97,37 @@ const FORM_VACIO: VentaForm = { botellaId: null, cantidad: 1, precioUnitario: nu
     </div>
 
     @if (showForm()) {
-      <div class="modal-overlay" (click)="closeForm()">
-        <div class="modal-content" (click)="$event.stopPropagation()">
-          <div class="modal-header">
-            <h3>Nueva Venta</h3>
-            <button class="modal-close" (click)="closeForm()">&times;</button>
+      <app-ficha-modal (cerrar)="closeForm()">
+        <h3>Nueva Venta</h3>
+        <form ngNativeValidate (ngSubmit)="guardar()">
+          <div class="form-group"><label for="venta-botellaId">Botella *</label>
+            <select id="venta-botellaId" [(ngModel)]="form.botellaId" name="botellaId" required>
+              <option [ngValue]="null">-- Seleccione una botella --</option>
+              @for (b of botellasConStock(); track b.id) { <option [ngValue]="b.id">{{ etiquetaBotella(b) }} · {{ b.cantidad }} en stock</option> }
+            </select>
+            @if (!botellasConStock().length) { <small style="color:#888">No hay botellas con stock.</small> }
           </div>
-          <form (ngSubmit)="guardar()">
-            <div class="form-group"><label>Botella *</label>
-              <select [(ngModel)]="form.botellaId" name="botellaId" required>
-                <option [ngValue]="null">-- Seleccione una botella --</option>
-                @for (b of botellasConStock(); track b.id) { <option [ngValue]="b.id">{{ etiquetaBotella(b) }} · {{ b.cantidad }} en stock</option> }
-              </select>
-              @if (!botellasConStock().length) { <small style="color:#888">No hay botellas con stock.</small> }
+          <div class="form-row">
+            <div class="form-group"><label for="venta-cantidad">Cantidad *</label>
+              <input id="venta-cantidad" type="number" min="1" [max]="stockElegido() ?? null" [(ngModel)]="form.cantidad" name="cantidad" required>
+              @if (stockElegido() !== null) { <small style="color:#888">Disponibles: {{ stockElegido() }}</small> }
             </div>
-            <div class="form-row">
-              <div class="form-group"><label>Cantidad *</label>
-                <input type="number" min="1" [max]="stockElegido() ?? null" [(ngModel)]="form.cantidad" name="cantidad" required>
-                @if (stockElegido() !== null) { <small style="color:#888">Disponibles: {{ stockElegido() }}</small> }
-              </div>
-              <div class="form-group"><label>Precio unitario (€) *</label>
-                <input type="number" min="0" step="0.01" [(ngModel)]="form.precioUnitario" name="precioUnitario" required>
-              </div>
+            <div class="form-group"><label for="venta-precioUnitario">Precio unitario (€) *</label>
+              <input id="venta-precioUnitario" type="number" min="0" step="0.01" [(ngModel)]="form.precioUnitario" name="precioUnitario" required>
             </div>
-            @if (form.precioUnitario !== null && form.cantidad > 0) {
-              <div style="margin-bottom:12px">Total: <strong>{{ form.precioUnitario * form.cantidad | number:'1.2-2' }} €</strong></div>
-            }
-            <div class="form-group"><label>Observaciones</label><textarea [(ngModel)]="form.observaciones" name="observaciones" rows="2"></textarea></div>
-            <!-- 409 si no hay stock suficiente, 400 con los campos si la validación falla. -->
-            @if (errorForm()) { <div class="alert alert-error">{{ errorForm() }}</div> }
-            <div style="display:flex; gap:8px; margin-top:16px">
-              <button type="submit" class="btn btn-primary" [disabled]="guardando() || !form.botellaId || form.precioUnitario === null || form.cantidad < 1">Vender</button>
-              <button type="button" class="btn btn-secondary" (click)="closeForm()">Cancelar</button>
-            </div>
-          </form>
-        </div>
-      </div>
+          </div>
+          @if (form.precioUnitario !== null && form.cantidad > 0) {
+            <div style="margin-bottom:12px">Total: <strong>{{ form.precioUnitario * form.cantidad | number:'1.2-2' }} €</strong></div>
+          }
+          <div class="form-group"><label for="venta-observaciones">Observaciones</label><textarea id="venta-observaciones" [(ngModel)]="form.observaciones" name="observaciones" rows="2"></textarea></div>
+          <!-- 409 si no hay stock suficiente, 400 con los campos si la validación falla. -->
+          @if (errorForm()) { <div class="alert alert-error" role="alert">{{ errorForm() }}</div> }
+          <div style="display:flex; gap:8px; margin-top:16px">
+            <button type="submit" class="btn btn-primary" [disabled]="guardando() || !form.botellaId || form.precioUnitario === null || form.cantidad < 1">Vender</button>
+            <button type="button" class="btn btn-secondary" (click)="closeForm()">Cancelar</button>
+          </div>
+        </form>
+      </app-ficha-modal>
     }
   `
 })
@@ -154,6 +152,7 @@ export class VentaListComponent implements OnInit {
   errorForm = signal<string | null>(null);
   form: VentaForm = { ...FORM_VACIO };
 
+  private readonly confirmacion = inject(ConfirmacionService);
   constructor(private api: ApiService, private route: ActivatedRoute, private router: Router) {}
 
   ngOnInit() {
@@ -235,8 +234,9 @@ export class VentaListComponent implements OnInit {
     });
   }
 
-  eliminar(v: Venta) {
-    if (!confirm(`¿Eliminar la venta de ${v.cantidad} botella(s)? Se devolverán al stock de ${this.etiquetaBotellaId(v.botellaId)}.`)) return;
+  async eliminar(v: Venta) {
+    const mensaje = `¿Eliminar la venta de ${v.cantidad} botella(s)? Se devolverán al stock de ${this.etiquetaBotellaId(v.botellaId)}.`;
+    if (!(await this.confirmacion.pedir(mensaje, { aceptar: 'Eliminar', peligro: true }))) return;
     this.api.delete(`ventas/${v.id}`).subscribe({
       next: () => { this.cargarBotellas(); this.filtrar(); },
       error: err => this.errorListado.set(mensajeError(err, 'No se pudo eliminar la venta'))

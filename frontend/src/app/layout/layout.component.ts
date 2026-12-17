@@ -1,14 +1,15 @@
-import { Component, HostListener, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { filter, map } from 'rxjs';
 import { AuthService } from '../auth/auth.service';
 import { GRUPOS_MENU, gruposVisibles, tituloDeRuta } from './menu';
+import { ModalDirective } from '../shared/modal.directive';
 
 @Component({
   selector: 'app-layout',
   standalone: true,
-  imports: [RouterOutlet, RouterLink, RouterLinkActive],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, ModalDirective],
   template: `
     <!-- Escritorio: barra lateral con las secciones agrupadas -->
     <aside class="sidebar" aria-label="Menú principal">
@@ -74,10 +75,9 @@ import { GRUPOS_MENU, gruposVisibles, tituloDeRuta } from './menu';
       </button>
     </nav>
 
-    <!-- Móvil: todas las secciones, agrupadas -->
+    <!-- Móvil: todas las secciones, agrupadas, en una hoja inferior modal (Esc, gesto atrás o pulsar fuera la cierran) -->
     @if (masAbierto()) {
-      <div class="fondo" (click)="cerrarMas()"></div>
-      <section id="panel-mas" class="panel-mas" role="dialog" aria-modal="true" aria-label="Todas las secciones">
+      <dialog appModal id="panel-mas" class="panel-mas" closedby="any" aria-label="Todas las secciones" (close)="cerrarMas()">
         <div class="asa" aria-hidden="true"></div>
         @for (grupo of grupos(); track grupo.titulo) {
           <div class="grupo">
@@ -93,7 +93,7 @@ import { GRUPOS_MENU, gruposVisibles, tituloDeRuta } from './menu';
           <a routerLink="/cuenta" (click)="cerrarMas()">Mi cuenta · {{ auth.usuario()?.username }}</a>
           <button type="button" class="salir" (click)="logout()">Salir</button>
         </div>
-      </section>
+      </dialog>
     }
   `,
   styles: [`
@@ -176,15 +176,15 @@ import { GRUPOS_MENU, gruposVisibles, tituloDeRuta } from './menu';
       .escanear-boton svg { width: 28px; height: 28px; }
       .tabbar .escanear.activo .escanear-boton { box-shadow: 0 0 0 3px #e9dcf5, 0 4px 10px rgba(107,47,160,.4); }
 
-      /* Por debajo de la barra inferior (60): "Más" sigue a la vista y cierra el panel. */
-      .fondo { position: fixed; inset: 0; z-index: 52; background: rgba(0,0,0,.35); }
+      /* <dialog> en la capa superior, pegado abajo; el scroll de dentro no pasa a la página. */
       .panel-mas {
-        position: fixed; left: 0; right: 0; bottom: 0; z-index: 55;
-        max-height: 80vh; overflow-y: auto;
-        padding: 8px 16px calc(var(--alto-tabbar) + env(safe-area-inset-bottom) + 12px);
+        inset: auto 0 0; margin: 0; width: 100%; max-width: none; border: none;
+        max-height: 80vh; max-height: 80dvh; overflow-y: auto; overscroll-behavior: contain;
+        padding: 8px 16px calc(env(safe-area-inset-bottom) + 16px); color: inherit;
         background: white; border-radius: 16px 16px 0 0; box-shadow: 0 -6px 24px rgba(0,0,0,.2);
         animation: subir .18s ease-out;
       }
+      .panel-mas::backdrop { background: rgba(0,0,0,.35); overflow: hidden; overscroll-behavior: contain; }
       .asa { width: 40px; height: 4px; margin: 0 auto 4px; border-radius: 2px; background: #d6d6d6; }
       .panel-mas .grupo-titulo { color: #888; padding: 0 2px 6px; }
       .rejilla { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; }
@@ -222,7 +222,6 @@ export class LayoutComponent implements OnInit {
   /** Rol al día: sesiones abiertas antes de existir los roles, o un cambio de rol hecho por un administrador. */
   ngOnInit() { this.auth.refrescarUsuario(); }
 
-  @HostListener('document:keydown.escape')
   cerrarMas() { this.masAbierto.set(false); }
 
   logout() {
