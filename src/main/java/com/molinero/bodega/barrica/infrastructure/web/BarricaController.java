@@ -3,6 +3,7 @@ package com.molinero.bodega.barrica.infrastructure.web;
 import com.molinero.bodega.barrica.BarricaRequest;
 import com.molinero.bodega.barrica.BarricaResponse;
 import com.molinero.bodega.barrica.BarricaService;
+import com.molinero.bodega.barrica.TipoRecipiente;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
@@ -20,8 +21,9 @@ public class BarricaController {
     private final BarricaService barricaService;
 
     @GetMapping
-    public Page<BarricaResponse> findAll(Pageable pageable) {
-        return barricaService.findAll(pageable);
+    public Page<BarricaResponse> findAll(Pageable pageable,
+                                         @RequestParam(required = false) TipoRecipiente tipoRecipiente) {
+        return barricaService.findAll(pageable, tipoRecipiente);
     }
 
     @GetMapping("/{id}")

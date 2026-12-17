@@ -8,7 +8,8 @@ public enum Referenciable {
     CANULA("la cánula"),
     ETIQUETA("la etiqueta"),
     BOTELLA("la botella"),
-    LOTE("el lote");
+    LOTE("el lote"),
+    PRODUCTO_ENOLOGICO("el producto enológico");
 
     private final String articulo;
 

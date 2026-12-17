@@ -23,6 +23,8 @@ public interface TareaProgramadaRepository extends JpaRepository<TareaProgramada
 
     long countByEstadoAndBarricaId(EstadoTarea estado, Long barricaId);
 
+    long countByEstadoAndBarricaDestinoId(EstadoTarea estado, Long barricaDestinoId);
+
     long countByEstadoAndCorchoId(EstadoTarea estado, Long corchoId);
 
     long countByEstadoAndCanulaId(EstadoTarea estado, Long canulaId);

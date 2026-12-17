@@ -12,7 +12,9 @@ import java.time.LocalDateTime;
  *
  * @param barricaId        barrica sobre la que se actúa; en EMBOTELLADO, la barrica de la que sale el vino
  * @param vinoId           LLENADO: vino con el que se llena la barrica; EMBOTELLADO: vino que se embotella
- * @param litros           LLENADO: litros a cargar; nulo para llenar la barrica hasta su capacidad
+ * @param barricaDestinoId TRASIEGO: recipiente al que va el vino (obligatorio)
+ * @param litros           LLENADO: litros a cargar; nulo para llenar la barrica hasta su capacidad. TRASIEGO: litros a
+ *                         pasar; nulo para pasarlo todo
  * @param cantidadBotellas EMBOTELLADO: número de botellas (obligatorio)
  * @param litrosPorBotella EMBOTELLADO: tamaño de botella en litros; nulo para 0,75 L
  */
@@ -29,6 +31,15 @@ public record TareaRequest(
         Long canulaId,
         Long etiquetaDelanteraId,
         Long etiquetaTraseraId,
-        String observaciones
+        String observaciones,
+        Long barricaDestinoId
 ) {
+
+    /** Sin recipiente de destino: todas las tareas salvo TRASIEGO. */
+    public TareaRequest(TipoTarea tipo, LocalDateTime fechaProgramada, Long barricaId, Long vinoId, BigDecimal litros,
+                        Integer cantidadBotellas, BigDecimal litrosPorBotella, Long corchoId, Long canulaId,
+                        Long etiquetaDelanteraId, Long etiquetaTraseraId, String observaciones) {
+        this(tipo, fechaProgramada, barricaId, vinoId, litros, cantidadBotellas, litrosPorBotella, corchoId, canulaId,
+                etiquetaDelanteraId, etiquetaTraseraId, observaciones, null);
+    }
 }

@@ -7,7 +7,7 @@ import { NOMBRE_POR_TIPO, RUTA_POR_TIPO } from '../shared/rutas';
 import { CampoValidadoDirective } from '../shared/campo-validado.directive';
 
 interface Barrica { id: number; nombre: string; cantidad: number; capacidad: number; umbralWarning: number; }
-interface StockBajo { tipo: string; id: number; nombre: string; cantidad: number; umbralWarning: number; }
+interface StockBajo { tipo: string; id: number; nombre: string; cantidad: number; umbralWarning: number; unidad: string; }
 interface Producto { id: number; nombre: string; cantidad: number; fechaCaducidad: string; }
 interface Tarea {
   id: number; tipo: string; fechaProgramada: string; barricaId: number | null;
@@ -88,7 +88,7 @@ const NOMBRE_TAREA: Record<string, string> = {
         }
 
         @if (p.barricasBajoUmbral.length) {
-          <h3 class="seccion">Barricas bajo umbral ({{ p.barricasBajoUmbral.length }}) <a routerLink="/barricas">Ver barricas</a></h3>
+          <h3 class="seccion">Recipientes bajo umbral ({{ p.barricasBajoUmbral.length }}) <a routerLink="/barricas">Ver recipientes</a></h3>
           <ul class="alertas">
             @for (b of p.barricasBajoUmbral; track b.id) {
               <li><a routerLink="/barricas" [queryParams]="{ editar: b.id }"><strong>{{ b.nombre }}</strong></a>: {{ b.cantidad }} L de {{ b.capacidad }} L (aviso en {{ b.umbralWarning }} L)</li>
@@ -103,7 +103,7 @@ const NOMBRE_TAREA: Record<string, string> = {
               <li [class.grave]="s.cantidad === 0">
                 <span class="badge badge-{{ s.tipo }}">{{ nombreTipo(s.tipo) }}</span>
                 <a [routerLink]="ruta(s.tipo)" [queryParams]="{ editar: s.id }"><strong>{{ s.nombre }}</strong></a>:
-                {{ s.cantidad === 0 ? 'agotado' : s.cantidad + ' uds' }} (aviso en {{ s.umbralWarning }})
+                {{ s.cantidad === 0 ? 'agotado' : s.cantidad + ' ' + s.unidad }} (aviso en {{ s.umbralWarning }} {{ s.unidad }})
               </li>
             }
           </ul>

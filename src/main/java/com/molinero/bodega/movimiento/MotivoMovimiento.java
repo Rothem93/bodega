@@ -18,5 +18,15 @@ public enum MotivoMovimiento {
     VENTA_ANULADA,
     LLENADO,
     VACIADO,
-    LIMPIEZA
+    LIMPIEZA,
+    /** Vino que sale de un recipiente o entra en otro al trasegar (operación de bodega). */
+    TRASIEGO,
+    /** Vino perdido: evaporación, posos de un trasiego. */
+    MERMA,
+    /** Vino que sale de un recipiente para completar otros del mismo vino, o que entra en ellos. */
+    RELLENO,
+    /** Vino que sale de un recipiente hacia una mezcla, o la mezcla que entra en su destino. */
+    COUPAGE,
+    /** Producto enológico gastado en el tratamiento de un recipiente. */
+    TRATAMIENTO
 }

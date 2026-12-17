@@ -99,6 +99,16 @@ const FORM_VACIO: VinoForm = {
               @for (l of lotes(); track l.id) { <option [ngValue]="l.id">{{ l.codigo }} ({{ l.anoCosecha }})</option> }
             </select>
           </div>
+          @if (composicion().length) {
+            <section aria-labelledby="vino-composicion-titulo" class="composicion">
+              <h4 id="vino-composicion-titulo">Composición (coupage)</h4>
+              <ul>
+                @for (c of composicion(); track c.vinoId) {
+                  <li><span>{{ c.nombre }}</span><span>{{ c.litros }} L · {{ c.porcentaje }} %</span></li>
+                }
+              </ul>
+            </section>
+          }
           @if (errorForm()) { <div class="alert alert-error" role="alert">{{ errorForm() }}</div> }
           <div style="display:flex; gap:8px; margin-top:16px">
             <button type="submit" class="btn btn-primary">Guardar</button>
@@ -107,7 +117,13 @@ const FORM_VACIO: VinoForm = {
         </form>
       </app-ficha-modal>
     }
-  `
+  `,
+  styles: [`
+    .composicion { margin-top: 12px; padding: 8px 12px; border: 1px solid #e0e0e0; border-radius: 6px; }
+    .composicion h4 { margin: 0 0 6px; font-size: 14px; }
+    .composicion ul { list-style: none; margin: 0; padding: 0; }
+    .composicion li { display: flex; justify-content: space-between; gap: 12px; padding: 2px 0; font-size: 14px; }
+  `]
 })
 export class VinoListComponent implements OnInit {
   items = signal<Vino[]>([]);
@@ -125,6 +141,8 @@ export class VinoListComponent implements OnInit {
   readonly tiposUva = this.catalogo.opciones('tipos-uva');
   readonly tiposVino = this.catalogo.opciones('tipos-vino');
   lotes = signal<Lote[]>([]);
+  /** De qué vinos se compone el vino abierto, si es de coupage. */
+  composicion = signal<{ vinoId: number; nombre: string; litros: number; porcentaje: number }[]>([]);
 
   private readonly confirmacion = inject(ConfirmacionService);
   constructor(private api: ApiService) {
@@ -153,7 +171,23 @@ export class VinoListComponent implements OnInit {
     if (v) { const { id, ...datos } = v; this.editing.set(true); this.editId = id; this.form = { ...datos }; }
     else { this.editing.set(false); this.form = { ...FORM_VACIO }; }
     this.errorForm.set(null);
+    this.composicion.set([]);
+    if (v) this.cargarComposicion(v.id);
     this.showForm.set(true);
+  }
+
+  private cargarComposicion(id: number) {
+    this.api.get<{ vinoId: number; litros: number }[]>(`vinos/${id}/composicion`).subscribe(partes => {
+      if (!partes.length) return;
+      const total = partes.reduce((t, p) => t + Number(p.litros), 0);
+      // Los vinos de origen pueden no estar en la página que se ve: se piden todos (son pocos).
+      this.api.getPage<Vino>('vinos', 0, 500).subscribe(p => this.composicion.set(partes.map(c => ({
+        vinoId: c.vinoId,
+        nombre: p.content.find(x => x.id === c.vinoId)?.nombre ?? `#${c.vinoId}`,
+        litros: Number(c.litros),
+        porcentaje: Math.round(Number(c.litros) * 1000 / total) / 10,
+      }))));
+    });
   }
 
   closeForm() { this.showForm.set(false); }

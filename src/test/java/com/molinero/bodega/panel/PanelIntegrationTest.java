@@ -130,7 +130,7 @@ class PanelIntegrationTest {
     private void producto(String nombre, int cantidad, LocalDate caducidad) {
         var p = new ProductoEnologico();
         p.setNombre(nombre);
-        p.setCantidad(cantidad);
+        p.setCantidad(java.math.BigDecimal.valueOf(cantidad));
         p.setFechaCaducidad(caducidad);
         productoRepository.save(p);
     }

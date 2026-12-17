@@ -5,5 +5,7 @@ public enum TipoTarea {
     LLENADO,
     QUIMICOS_CONTROLES,
     LIMPIADO,
-    EMBOTELLADO
+    EMBOTELLADO,
+    /** Pasa el vino de {@code barricaId} a {@code barricaDestinoId}: {@code litros}, o todo si es nulo. */
+    TRASIEGO
 }

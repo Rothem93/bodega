@@ -18,6 +18,12 @@ Necesarias antes de la fase 1; condicionan el modelo de datos.
 2. **¿Solo barricas o también depósitos?** Si se trabaja con depósitos de acero o tinas, conviene que sean "recipientes" del mismo módulo que las barricas (un `tipoRecipiente`), no otra entidad. Afecta a los trasiegos y al coupage. Si solo hay barricas, no se toca.
 3. **Ventas y facturación** (fase 6): si se llevan en otra herramienta, la fase 6 se reduce a exportar.
 
+**Decidido (2026-12-17):**
+
+1. Productos enológicos con **decimales y unidad** por ficha: se hace al principio de 1.4.
+2. **También hay depósitos o tinas**: tarea nueva 1.0, antes de los trasiegos.
+3. Ventas y facturación **sin decidir**: la fase 6 queda para el final; solo 6.4 (exportar) se puede hacer antes, porque vale en cualquier caso.
+
 ---
 
 ## Fase 1 — Operaciones de bodega
@@ -31,6 +37,20 @@ operacion_bodega(id, tipo, fecha, usuario, barrica_origen_id, barrica_destino_id
 
 Es el historial de lo que le pasa a cada barrica y a cada vino, y la base de la trazabilidad (5.1). `tipo`: `TRASIEGO`, `RELLENO`, `MERMA`, `COUPAGE`, `TRATAMIENTO`.
 
+### 1.0 Recipientes: barricas, depósitos y tinas
+
+- **Problema**: el vino también está en depósitos de acero y tinas, que la aplicación no conoce. Los trasiegos y el coupage van y vienen entre unos y otros.
+- **Cambio (backend)**:
+  - En el módulo `barrica`, no en uno nuevo: columna `tipo_recipiente` (`BARRICA`, `DEPOSITO`, `TINA`; por defecto `BARRICA`) en la tabla `barrica`, con migración. Todo lo que ya hace una barrica (llenar, vaciar, limpiar, stock, umbral, código, tareas, embotellado) vale igual para un depósito.
+  - Enum `TipoRecipiente` en el paquete raíz del módulo; `BarricaRequest/Response` con `tipoRecipiente`; filtro `?tipoRecipiente=` en el listado.
+  - Sin renombrar tablas, rutas (`/api/barricas`) ni clases: el cambio de nombre costaría mucho y no aporta nada al usuario. En los textos nuevos se dice "recipiente".
+  - `TipoBarrica` del catálogo (roble francés, americano…) solo tiene sentido en barricas: `null` en depósitos y tinas.
+- **Cambio (frontend)**: el listado de barricas pasa a "Recipientes" en el menú, con filtro por tipo y columna de tipo; el formulario oculta el tipo de barrica si no es barrica. Las pegatinas usan el prefijo `BAR-` para todos (el código no cambia por tipo).
+- **Aceptación**: alta de un depósito de 5.000 L; se llena, se trasiega a barricas (1.1) y se embotella desde él como desde una barrica; el listado filtra por tipo.
+- **Hecho (2026-12-17)**: `TipoRecipiente` y migración `V6__tipo_recipiente.sql`; filtro `GET /api/barricas?tipoRecipiente=`; editar sin tipo (la app móvil anterior) conserva el de la ficha; 409 si un depósito o tina lleva tipo de barrica. Pantalla "Recipientes" con filtro y columna, y "recipiente" en panel, embotellado y tareas. El trasiego entre recipientes queda para 1.1.
+
+En el resto de la fase 1, "barrica" quiere decir cualquier recipiente.
+
 ### 1.1 Trasiego entre barricas
 
 - **Problema**: solo existen `llenar` y `vaciar` por separado. Al vaciar se pierde adónde fue el vino y no hay forma de pasarlo de una barrica a otra.
@@ -42,6 +62,7 @@ Es el historial de lo que le pasa a cada barrica y a cada vino, y la base de la 
   - Permiso de operario (trabajo diario) en `SecurityConfig`.
 - **Cambio (frontend)**: pantalla `/operaciones` (grupo "Día a día" en `GRUPOS_MENU`) con el formulario de trasiego: origen, destinos con litros y la capacidad libre a la vista. En el escáner, una barrica añade la acción "Trasegar".
 - **Aceptación**: trasiego de 225 L de A a B y C con 3 L de merma. A queda a 0 y sin vino; B y C con el vino de A; la suma de movimientos de cada barrica es su cantidad; un destino con otro vino da 409 y no cambia nada.
+- **Hecho (2026-12-17)**: módulo `operacion` (`operacion_bodega` + `operacion_destino`, migración V7), `POST /api/operaciones/trasiego` y `GET /api/operaciones?barricaId=`; `BarricaService.recibir` mete vino en un recipiente vacío o con el mismo vino. `TipoTarea.TRASIEGO` con `barricaDestinoId` (litros nulos = todo). La V7 sustituye la columna `tipo` de `tarea_programada` para cambiar su check sin nombre; probada en PostgreSQL 17. Pantalla "Trasiegos" (Día a día) con varios destinos, merma e historial, y "Trasegar" en el escáner. El historial de operaciones no impide borrar un recipiente (como los movimientos).
 
 ### 1.2 Relleno y mermas por evaporación
 
@@ -51,6 +72,7 @@ Es el historial de lo que le pasa a cada barrica y a cada vino, y la base de la 
   - `POST /api/operaciones/merma` con `{ barricaId, litros, observaciones }` (motivo `MERMA`).
   - Frontend: relleno rápido desde el escáner (escanear barrica → litros añadidos) para recorrer la nave.
 - **Aceptación**: el historial de una barrica distingue llenado, trasiego, relleno y merma; el informe de movimientos se puede filtrar por `MERMA`.
+- **Hecho (2026-12-17)**: `TipoOperacion` RELLENO y MERMA y motivo de movimiento `RELLENO`; `POST /api/operaciones/relleno` (cada destino debe tener ya el vino del origen; si no, 409 "usa un trasiego") y `/merma` (409 si se pierde más de lo que hay; a 0 quita el vino). Trasiego y relleno comparten `mover` en `OperacionServiceImpl`. Sin migración: `operacion_bodega.tipo` es texto. La pantalla pasa a "Operaciones" con modos Trasiego, Relleno (botón "Completar hasta arriba") y Merma; el escáner de un recipiente ofrece Trasegar, Rellenar (`?accion=relleno&destino=`) y Merma (`?accion=merma&origen=`).
 
 ### 1.3 Coupage (mezcla de vinos)
 
@@ -61,6 +83,7 @@ Es el historial de lo que le pasa a cada barrica y a cada vino, y la base de la 
   - El coste del vino de coupage es la media ponderada de los costes de origen (encaja con el escandallo, 6.3).
 - **Cambio (frontend)**: asistente de coupage con porcentajes calculados en vivo.
 - **Aceptación**: coupage de 60 % vino A + 40 % vino B en una barrica vacía; el vino nuevo muestra su composición; el destino ocupado por otro vino da 409.
+- **Hecho (2026-12-17)**: `POST /api/operaciones/coupage` con `{ vino: { id } | { nombre, tipoVinoId… }, origenes, destinos, observaciones }`; exige al menos dos vinos distintos y que salga lo mismo que entra (la merma va aparte, con una operación MERMA: así cada litro perdido queda en el recipiente donde se pierde). Migración V8: `operacion_origen` y `vino_composicion` (en `Vino`, mapa vino de origen → litros; un coupage a un vino existente suma). Vino nuevo con coste medio ponderado; uno existente conserva el suyo. Motivo de movimiento `COUPAGE`. Un vino que forma parte de un coupage no se puede borrar. `GET /api/vinos/{id}/composicion`; la ficha del vino la muestra con porcentajes. Modo "Coupage" en Operaciones con la mezcla en vivo.
 
 ### 1.4 Tratamientos con productos enológicos
 
@@ -71,6 +94,7 @@ Es el historial de lo que le pasa a cada barrica y a cada vino, y la base de la 
   - `UsoEntidad` de `operacion` que cuente productos y barricas usados, para que su borrado dé 409.
 - **Cambio (frontend)**: formulario de tratamiento (multiselección de barricas, dosis y total calculado); en `shared/stock.ts` el producto enológico pasa a decimales con su unidad.
 - **Aceptación**: tratar 3 barricas de 225 L con 5 g/hL descuenta 33,75 g; un producto caducado da 409; la ficha de la barrica lista el tratamiento.
+- **Hecho (2026-12-17)**: migración V9 (`cantidad` y `umbral_warning` a `numeric(12,3)` con `SET DATA TYPE`, válido en H2 y PostgreSQL; columna `unidad`, por defecto `UNIDAD`; y columnas del tratamiento en `operacion_bodega`). `UnidadProducto` (ud, g, kg, ml, l): la dosis va en la unidad base por hL (g/hL para g y kg, ml/hL para ml y l) y se pasa a la unidad del producto. `POST /api/operaciones/tratamiento` (devuelve una operación por recipiente, cada una con su movimiento `TRATAMIENTO`); caduca hoy = aún vale. Un producto usado en tratamientos no se borra (`UsoEntidadOperacion`); los recipientes sí, como con los movimientos. Frontend: unidad en la ficha y el listado de productos, movimientos y panel con la unidad de cada producto, modo "Tratamiento" en Operaciones (casillas, dosis y total en vivo) y "Últimas operaciones" en la ficha del recipiente. Migraciones V8 y V9 probadas en PostgreSQL 17.
 
 ---
 
@@ -160,12 +184,12 @@ Es el historial de lo que le pasa a cada barrica y a cada vino, y la base de la 
 
 | Fase | Contenido | Valor | Esfuerzo |
 |---|---|---|---|
-| 0 | Decisiones de modelo | Bloquea la 1 | Bajo |
-| 1 | Trasiego, relleno, merma, coupage, tratamientos | Alto | Alto |
+| 0 | Decisiones de modelo | **Hecha** (0.3 sin decidir) | — |
+| 1 | Recipientes, trasiego, relleno, merma, coupage, tratamientos | **Hecha** | — |
 | 2 | Análisis con rangos y alertas | Alto | Medio |
-| 3 | Impresión de códigos | Alto | Bajo |
+| 3 | Impresión de códigos | **Hecha** | — |
 | 4 | Recurrencia, calendario, crianza | Medio | Medio |
 | 5 | Trazabilidad | Medio | Medio (bajo tras 1 y 2) |
-| 6 | Clientes, facturas, costes | Según 0.3 | Alto |
+| 6 | Clientes, facturas, costes (6.4 exportar, en cualquier caso) | Según 0.3 | Alto |
 
-La fase 3 es independiente de las demás y puede ir en paralelo o primero si se quiere un resultado rápido.
+Fase 1 hecha. Siguiente: fase 2 (análisis) o fase 4 (tareas recurrentes).

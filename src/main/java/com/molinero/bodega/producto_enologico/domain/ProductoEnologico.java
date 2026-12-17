@@ -5,6 +5,9 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import lombok.*;
 
+import com.molinero.bodega.producto_enologico.UnidadProducto;
+
+import java.math.BigDecimal;
 import java.time.LocalDate;
 
 @Entity
@@ -21,12 +24,18 @@ public class ProductoEnologico {
     private String nombre;
 
     @NotNull
-    @Column(nullable = false)
-    private Integer cantidad;
+    @Column(nullable = false, precision = 12, scale = 3)
+    private BigDecimal cantidad;
+
+    @NotNull
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 20)
+    private UnidadProducto unidad = UnidadProducto.UNIDAD;
 
     private LocalDate fechaCaducidad;
 
-    private Integer umbralWarning;
+    @Column(precision = 12, scale = 3)
+    private BigDecimal umbralWarning;
 
     @Column(name = "tipo_producto_enologico_id")
     private Long tipoProductoEnologicoId;

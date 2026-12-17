@@ -51,6 +51,10 @@ public class TareaRequestValidator implements ConstraintValidator<TareaRequestVa
                 requerir(faltan, "barricaId", r.barricaId());
                 requerir(faltan, "vinoId", r.vinoId());
             }
+            case TRASIEGO -> {
+                requerir(faltan, "barricaId", r.barricaId());
+                requerir(faltan, "barricaDestinoId", r.barricaDestinoId());
+            }
             case EMBOTELLADO -> {
                 requerir(faltan, "barricaId", r.barricaId());
                 requerir(faltan, "vinoId", r.vinoId());
@@ -70,8 +74,11 @@ public class TareaRequestValidator implements ConstraintValidator<TareaRequestVa
      */
     private static List<String> camposQueNoAplican(TareaRequest r) {
         var sobran = new ArrayList<String>();
-        if (r.tipo() != TipoTarea.LLENADO) {
+        if (r.tipo() != TipoTarea.LLENADO && r.tipo() != TipoTarea.TRASIEGO) {
             prohibir(sobran, "litros", r.litros());
+        }
+        if (r.tipo() != TipoTarea.TRASIEGO) {
+            prohibir(sobran, "barricaDestinoId", r.barricaDestinoId());
         }
         if (r.tipo() != TipoTarea.LLENADO && r.tipo() != TipoTarea.EMBOTELLADO) {
             prohibir(sobran, "vinoId", r.vinoId());

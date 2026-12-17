@@ -21,7 +21,8 @@ public record TareaResponse(
         Long etiquetaDelanteraId,
         Long etiquetaTraseraId,
         String observaciones,
-        String errorDetalle
+        String errorDetalle,
+        Long barricaDestinoId
 ) {
 
     public static TareaResponse from(TareaProgramada t) {
@@ -30,7 +31,7 @@ public record TareaResponse(
                 t.getFechaEjecucion(), t.getBarricaId(), t.getVinoId(),
                 t.getLitros(), t.getCantidadBotellas(), t.getLitrosPorBotella(),
                 t.getCorchoId(), t.getCanulaId(), t.getEtiquetaDelanteraId(), t.getEtiquetaTraseraId(),
-                t.getObservaciones(), t.getErrorDetalle()
+                t.getObservaciones(), t.getErrorDetalle(), t.getBarricaDestinoId()
         );
     }
 }

@@ -3,7 +3,7 @@ import { FormsModule } from '@angular/forms';
 import { CommonModule } from '@angular/common';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { ApiService, Page, mensajeError } from '../shared/api.service';
-import { InfoStock, MOTIVOS, TIPOS_STOCK, TipoStock, infoStock } from '../shared/stock';
+import { InfoStock, MOTIVOS, TIPOS_STOCK, TipoStock, infoStock, unidadElemento } from '../shared/stock';
 import { FichaModalComponent } from '../shared/ficha-modal.component';
 import { CampoValidadoDirective } from '../shared/campo-validado.directive';
 
@@ -13,7 +13,7 @@ interface Movimiento {
   referencia: string | null; observaciones: string | null;
 }
 /** Lo común de corchos, botellas, barricas…: lo que hace falta para elegirlos y ver su stock. */
-interface ElementoStock { id: number; nombre?: string; codigoBarras: string | null; cantidad: number; }
+interface ElementoStock { id: number; nombre?: string; codigoBarras: string | null; cantidad: number; unidad?: string | null; }
 type Modo = 'entrada' | 'ajuste';
 interface MovimientoForm { tipo: TipoStock | null; entidadId: number | null; cantidad: number | null; referencia: string | null; observaciones: string | null; }
 
@@ -110,7 +110,7 @@ const FORM_VACIO: MovimientoForm = { tipo: null, entidadId: null, cantidad: null
             <div class="form-group"><label for="movimiento-entidadId">Elemento *</label>
               <select id="movimiento-entidadId" [(ngModel)]="form.entidadId" name="entidadId" [disabled]="!form.tipo" required>
                 <option [ngValue]="null">-- Seleccione --</option>
-                @for (e of elementosForm(); track e.id) { <option [ngValue]="e.id">{{ nombreElemento(e) }} · {{ e.cantidad }} {{ info(form.tipo)?.unidad }}</option> }
+                @for (e of elementosForm(); track e.id) { <option [ngValue]="e.id">{{ nombreElemento(e) }} · {{ e.cantidad }} {{ unidad(e) }}</option> }
               </select>
             </div>
           </div>
@@ -120,7 +120,7 @@ const FORM_VACIO: MovimientoForm = { tipo: null, entidadId: null, cantidad: null
                    [(ngModel)]="form.cantidad" name="cantidad" required>
             @if (stockActual() !== null) {
               <small style="color:#888">
-                Ahora: {{ stockActual() }} {{ info(form.tipo)?.unidad }}
+                Ahora: {{ stockActual() }} {{ unidad(elementoForm()) }}
                 @if (form.cantidad !== null) {
                   · quedará {{ resultado() | number:'1.0-3' }}
                   @if (modoActual === 'ajuste') { ({{ diferencia() > 0 ? '+' : '' }}{{ diferencia() | number:'1.0-3' }}) }
@@ -194,6 +194,8 @@ export class MovimientoListComponent implements OnInit {
 
   motivo(codigo: string): string { return MOTIVOS[codigo] ?? codigo; }
 
+  unidad(e: ElementoStock | null | undefined): string { return unidadElemento(this.form.tipo, e); }
+  elementoForm(): ElementoStock | undefined { return this.elementosForm().find(e => e.id === this.form.entidadId); }
   nombreElemento(e: ElementoStock): string { return e.nombre ?? e.codigoBarras ?? `#${e.id}`; }
 
   hayFiltros(): boolean {

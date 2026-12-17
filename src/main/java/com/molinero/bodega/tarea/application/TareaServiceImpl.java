@@ -3,6 +3,9 @@ package com.molinero.bodega.tarea.application;
 import com.molinero.bodega.accion.EmbotellarRequest;
 import com.molinero.bodega.accion.EmbotellarService;
 import com.molinero.bodega.barrica.BarricaService;
+import com.molinero.bodega.operacion.DestinoTrasiego;
+import com.molinero.bodega.operacion.OperacionService;
+import com.molinero.bodega.operacion.TrasiegoRequest;
 import com.molinero.bodega.tarea.*;
 import com.molinero.bodega.tarea.domain.TareaProgramada;
 import com.molinero.bodega.tarea.infrastructure.persistence.TareaProgramadaRepository;
@@ -38,6 +41,7 @@ public class TareaServiceImpl implements TareaService {
     private final BarricaService barricaService;
     private final VinoService vinoService;
     private final EmbotellarService embotellarService;
+    private final OperacionService operacionService;
     private final TransactionOperations transaccion;
 
     @Override
@@ -77,6 +81,12 @@ public class TareaServiceImpl implements TareaService {
         if (request.vinoId() != null) {
             vinoService.findById(request.vinoId());
         }
+        if (request.barricaDestinoId() != null) {
+            barricaService.findById(request.barricaDestinoId());
+            if (request.barricaDestinoId().equals(request.barricaId())) {
+                throw new IllegalStateException("El origen no puede ser también destino del trasiego");
+            }
+        }
         // Un material borrado o una etiqueta en el hueco equivocado se descubría al ejecutar, con la tarea en ERROR.
         if (request.tipo() == TipoTarea.EMBOTELLADO) {
             embotellarService.comprobarMateriales(request.corchoId(), request.canulaId(),
@@ -88,6 +98,7 @@ public class TareaServiceImpl implements TareaService {
         tarea.setFechaProgramada(request.fechaProgramada());
         tarea.setBarricaId(request.barricaId());
         tarea.setVinoId(request.vinoId());
+        tarea.setBarricaDestinoId(request.barricaDestinoId());
         tarea.setLitros(request.litros());
         tarea.setCantidadBotellas(request.cantidadBotellas());
         tarea.setLitrosPorBotella(request.litrosPorBotella());
@@ -164,6 +175,7 @@ public class TareaServiceImpl implements TareaService {
             case QUIMICOS_CONTROLES -> ejecutarQuimicos(tarea);
             case LIMPIADO -> ejecutarLimpiado(tarea);
             case EMBOTELLADO -> ejecutarEmbotellado(tarea);
+            case TRASIEGO -> ejecutarTrasiego(tarea);
         }
     }
 
@@ -196,6 +208,16 @@ public class TareaServiceImpl implements TareaService {
     private void ejecutarLimpiado(TareaProgramada tarea) {
         barricaService.limpiar(tarea.getBarricaId(), referencia(tarea));
         log.info("Barrica {} limpiada", tarea.getBarricaId());
+    }
+
+    private void ejecutarTrasiego(TareaProgramada tarea) {
+        // Sin litros se pasa todo lo que tenga el origen en el momento de ejecutarse.
+        var litros = tarea.getLitros() != null ? tarea.getLitros() : barricaService.findById(tarea.getBarricaId()).cantidad();
+        if (litros.signum() == 0) {
+            throw new IllegalStateException("La barrica de origen está vacía: no hay vino que trasegar");
+        }
+        operacionService.trasegar(new TrasiegoRequest(tarea.getBarricaId(),
+                List.of(new DestinoTrasiego(tarea.getBarricaDestinoId(), litros)), null, tarea.getObservaciones()), tarea.getId());
     }
 
     private void ejecutarEmbotellado(TareaProgramada tarea) {

@@ -4,6 +4,7 @@ import com.molinero.bodega.movimiento.OrigenMovimiento;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 
+import java.math.BigDecimal;
 import java.util.List;
 
 public interface ProductoEnologicoService {
@@ -23,11 +24,11 @@ public interface ProductoEnologicoService {
     List<ProductoEnologicoResponse> findProximosACaducar(int dias);
 
     /** Resta stock y apunta el movimiento; 409 si no hay bastante. */
-    void decrementarCantidad(Long id, int cantidad, OrigenMovimiento origen);
+    void decrementarCantidad(Long id, BigDecimal cantidad, OrigenMovimiento origen);
 
     /** Suma stock y apunta el movimiento. */
-    void incrementarCantidad(Long id, int cantidad, OrigenMovimiento origen);
+    void incrementarCantidad(Long id, BigDecimal cantidad, OrigenMovimiento origen);
 
     /** Fija el stock (recuento) y apunta la diferencia como movimiento. */
-    void fijarCantidad(Long id, int cantidad, OrigenMovimiento origen);
+    void fijarCantidad(Long id, BigDecimal cantidad, OrigenMovimiento origen);
 }

@@ -25,10 +25,10 @@ class StockProductoEnologico implements GestorStock {
     @Override public Optional<String> nombre(Long id) { return repository.findById(id).map(ProductoEnologico::getNombre); }
 
     @Override public void entrada(Long id, BigDecimal cantidad, OrigenMovimiento origen) {
-        service.incrementarCantidad(id, cantidad.intValueExact(), origen);
+        service.incrementarCantidad(id, cantidad, origen);
     }
 
     @Override public void fijar(Long id, BigDecimal cantidad, OrigenMovimiento origen) {
-        service.fijarCantidad(id, cantidad.intValueExact(), origen);
+        service.fijarCantidad(id, cantidad, origen);
     }
 }

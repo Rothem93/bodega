@@ -53,7 +53,14 @@ public class TareaProgramada {
     @Column(name = "vino_id")
     private Long vinoId;
 
-    /** LLENADO: litros a cargar en la barrica; si es nulo se llena hasta su capacidad. Misma escala que la barrica. */
+    /** TRASIEGO: recipiente al que va el vino de {@code barricaId}. */
+    @Column(name = "barrica_destino_id")
+    private Long barricaDestinoId;
+
+    /**
+     * LLENADO: litros a cargar en la barrica; si es nulo se llena hasta su capacidad. TRASIEGO: litros a pasar; si es
+     * nulo, todo lo que tenga al ejecutarse. Misma escala que la barrica.
+     */
     @Column(precision = 12, scale = 3)
     private BigDecimal litros;
 

@@ -7,7 +7,7 @@ public enum TipoStock {
     CORCHO("corcho", "unidades", true),
     CANULA("cánula", "unidades", true),
     ETIQUETA("etiqueta", "unidades", true),
-    PRODUCTO_ENOLOGICO("producto enológico", "unidades", true),
+    PRODUCTO_ENOLOGICO("producto enológico", "unidades de su ficha", false),
     MATERIAL_AUXILIAR("material auxiliar", "unidades", true);
 
     private final String descripcion;
@@ -24,6 +24,6 @@ public enum TipoStock {
 
     public String unidad() { return unidad; }
 
-    /** Todo menos la barrica se cuenta en unidades enteras; la barrica, en litros con decimales. */
+    /** La barrica (litros) y el producto enológico (g, kg, ml, l…) admiten decimales; el resto, unidades enteras. */
     public boolean unidadesEnteras() { return unidadesEnteras; }
 }

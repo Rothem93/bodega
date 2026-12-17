@@ -30,6 +30,6 @@ class TareaSchedulerTest {
 
     private TareaResponse pendiente(Long id) {
         return new TareaResponse(id, TipoTarea.VACIADO, EstadoTarea.PENDIENTE, LocalDateTime.now().minusMinutes(1),
-                null, 1L, null, null, null, null, null, null, null, null, null, null);
+                null, 1L, null, null, null, null, null, null, null, null, null, null, null);
     }
 }

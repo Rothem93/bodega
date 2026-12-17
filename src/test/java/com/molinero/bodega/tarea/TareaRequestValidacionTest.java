@@ -125,6 +125,30 @@ class TareaRequestValidacionTest {
     }
 
     @Test
+    void trasiego_sinDestino_seRechaza() {
+        var request = new TareaRequest(TipoTarea.TRASIEGO, LocalDateTime.now(), 1L, null, null, null, null,
+                null, null, null, null, null, null);
+
+        assertThat(errores(request)).containsOnlyKeys("barricaDestinoId");
+    }
+
+    @Test
+    void trasiego_conDestinoYLitros_esValido() {
+        var request = new TareaRequest(TipoTarea.TRASIEGO, LocalDateTime.now(), 1L, null, new BigDecimal("100"), null,
+                null, null, null, null, null, null, 2L);
+
+        assertThat(errores(request)).isEmpty();
+    }
+
+    @Test
+    void destinoEnOtroTipo_seRechaza() {
+        var request = new TareaRequest(TipoTarea.VACIADO, LocalDateTime.now(), 1L, null, null, null, null,
+                null, null, null, null, null, 2L);
+
+        assertThat(errores(request)).containsOnlyKeys("barricaDestinoId");
+    }
+
+    @Test
     void fechaPasada_seAcepta_paraEjecutarEnLaSiguientePasada() {
         var request = new TareaRequest(TipoTarea.VACIADO, LocalDateTime.now().minusDays(1),
                 1L, null, null, null, null, null, null, null, null, null);

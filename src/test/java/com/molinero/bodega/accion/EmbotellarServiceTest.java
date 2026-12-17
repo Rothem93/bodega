@@ -4,6 +4,7 @@ import com.molinero.bodega.movimiento.OrigenMovimiento;
 import com.molinero.bodega.accion.application.EmbotellarServiceImpl;
 import com.molinero.bodega.barrica.BarricaResponse;
 import com.molinero.bodega.barrica.BarricaService;
+import com.molinero.bodega.barrica.TipoRecipiente;
 import com.molinero.bodega.botella.BotellaRequest;
 import com.molinero.bodega.botella.BotellaResponse;
 import com.molinero.bodega.botella.BotellaService;
@@ -60,7 +61,8 @@ class EmbotellarServiceTest {
     /** Barrica con 300 como tipo de barrica; {@code vinoId} es el vino que contiene ahora. */
     private static BarricaResponse barrica(Long id, Long vinoId, String cantidad) {
         return new BarricaResponse(id, "Barrica " + id, new BigDecimal("225"),
-                cantidad == null ? null : new BigDecimal(cantidad), null, null, null, null, 300L, vinoId, null, null);
+                cantidad == null ? null : new BigDecimal(cantidad), null, null, null, null, 300L, vinoId, null, null,
+                TipoRecipiente.BARRICA);
     }
 
     private static EtiquetaResponse etiqueta(Long id, String nombre, PosicionEtiqueta posicion) {

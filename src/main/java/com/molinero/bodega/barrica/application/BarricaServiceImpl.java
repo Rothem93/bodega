@@ -7,6 +7,7 @@ import com.molinero.bodega.codigobarras.TipoCodigo;
 import com.molinero.bodega.barrica.BarricaRequest;
 import com.molinero.bodega.barrica.BarricaResponse;
 import com.molinero.bodega.barrica.BarricaService;
+import com.molinero.bodega.barrica.TipoRecipiente;
 import com.molinero.bodega.barrica.domain.Barrica;
 import com.molinero.bodega.barrica.infrastructure.persistence.BarricaRepository;
 import com.molinero.bodega.vino.VinoService;
@@ -42,6 +43,14 @@ public class BarricaServiceImpl implements BarricaService {
     @Override
     public Page<BarricaResponse> findAll(Pageable pageable) {
         return barricaRepository.findAll(pageable).map(BarricaResponse::from);
+    }
+
+    @Override
+    public Page<BarricaResponse> findAll(Pageable pageable, TipoRecipiente tipo) {
+        if (tipo == null) {
+            return findAll(pageable);
+        }
+        return barricaRepository.findByTipoRecipiente(tipo, pageable).map(BarricaResponse::from);
     }
 
     @Override
@@ -158,6 +167,33 @@ public class BarricaServiceImpl implements BarricaService {
 
     @Override
     @Transactional
+    public void recibir(Long id, BigDecimal litros, Long vinoId, OrigenMovimiento origen) {
+        if (litros.signum() <= 0) throw new IllegalArgumentException("La cantidad debe ser positiva: " + litros);
+        var barrica = findEntityById(id);
+        var vacia = barrica.getCantidad().signum() == 0;
+        if (!vacia && !vinoId.equals(barrica.getVinoId())) {
+            throw new IllegalStateException("La barrica '%s' contiene otro vino; hay que vaciarla antes de meter este"
+                    .formatted(barrica.getNombre()));
+        }
+        var nueva = barrica.getCantidad().add(litros);
+        if (nueva.compareTo(barrica.getCapacidad()) > 0) {
+            throw new IllegalStateException("En la barrica '%s' caben %s L más y se quieren meter %s L"
+                    .formatted(barrica.getNombre(), texto(barrica.getCapacidad().subtract(barrica.getCantidad())), texto(litros)));
+        }
+        if (vacia) {
+            vinoService.findById(vinoId); // EntityNotFoundException (404) si no existe
+            barrica.setVinoId(vinoId);
+            barrica.setFechaLlenado(LocalDateTime.now());
+        }
+        cambiar(barrica, nueva, origen);
+    }
+
+    private static String texto(BigDecimal litros) {
+        return litros.stripTrailingZeros().toPlainString();
+    }
+
+    @Override
+    @Transactional
     public void limpiar(Long id, String referencia) {
         var barrica = findEntityById(id);
         barrica.setFechaVaciado(LocalDateTime.now());
@@ -188,6 +224,13 @@ public class BarricaServiceImpl implements BarricaService {
             throw new IllegalStateException("La cantidad (%s) excede la capacidad de la barrica (%s)"
                     .formatted(request.cantidad(), request.capacidad()));
         }
+        // Sin tipo en la petición (la app móvil antigua no lo envía) se conserva el de la ficha: BARRICA si es nueva.
+        var tipo = request.tipoRecipiente() != null ? request.tipoRecipiente() : barrica.getTipoRecipiente();
+        if (tipo != TipoRecipiente.BARRICA && request.tipoBarricaId() != null) {
+            throw new IllegalStateException("El tipo de barrica solo se indica en las barricas, no en un %s"
+                    .formatted(tipo.texto().toLowerCase()));
+        }
+        barrica.setTipoRecipiente(tipo);
         barrica.setNombre(request.nombre());
         barrica.setCapacidad(request.capacidad());
         barrica.setCantidad(request.cantidad());

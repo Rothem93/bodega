@@ -1,7 +1,10 @@
 package com.molinero.bodega.barrica.domain;
 
+import com.molinero.bodega.barrica.TipoRecipiente;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
@@ -32,6 +35,11 @@ public class Barrica {
     @NotBlank
     @Column(nullable = false)
     private String nombre;
+
+    @NotNull
+    @Enumerated(EnumType.STRING)
+    @Column(name = "tipo_recipiente", nullable = false, length = 20)
+    private TipoRecipiente tipoRecipiente = TipoRecipiente.BARRICA;
 
     // Litros con escala 3 (mililitros): con la escala por defecto (2), embotellar botellas de 375 ml redondeaba
     // la cantidad restante (99,625 L se guardaba como 99,63 L).

@@ -4,6 +4,8 @@ import com.molinero.bodega.accion.EmbotellarRequest;
 import com.molinero.bodega.accion.EmbotellarService;
 import com.molinero.bodega.barrica.BarricaResponse;
 import com.molinero.bodega.barrica.BarricaService;
+import com.molinero.bodega.operacion.OperacionService;
+import com.molinero.bodega.barrica.TipoRecipiente;
 import com.molinero.bodega.tarea.application.TareaServiceImpl;
 import com.molinero.bodega.tarea.domain.TareaProgramada;
 import com.molinero.bodega.tarea.infrastructure.persistence.TareaProgramadaRepository;
@@ -38,12 +40,13 @@ class TareaServiceTest {
     @Mock private BarricaService barricaService;
     @Mock private VinoService vinoService;
     @Mock private EmbotellarService embotellarService;
+    @Mock private OperacionService operacionService;
 
     private TareaServiceImpl tareaService;
 
     @BeforeEach
     void setUp() {
-        tareaService = new TareaServiceImpl(tareaRepository, barricaService, vinoService, embotellarService,
+        tareaService = new TareaServiceImpl(tareaRepository, barricaService, vinoService, embotellarService, operacionService,
                 TransactionOperations.withoutTransaction());
     }
 
@@ -159,7 +162,7 @@ class TareaServiceTest {
         when(tareaRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
         when(barricaService.findById(1L)).thenReturn(
                 new BarricaResponse(1L, "Barrica", new BigDecimal("225"), BigDecimal.ZERO,
-                        null, null, null, null, null, null, null, null));
+                        null, null, null, null, null, null, null, null, TipoRecipiente.BARRICA));
 
         var result = tareaService.ejecutar(1L);
 
@@ -182,7 +185,7 @@ class TareaServiceTest {
         when(tareaRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
         when(barricaService.findById(1L)).thenReturn(
                 new BarricaResponse(1L, "Barrica", new BigDecimal("100"), BigDecimal.ZERO,
-                        null, null, null, null, null, null, null, null));
+                        null, null, null, null, null, null, null, null, TipoRecipiente.BARRICA));
         // llenar throws when amount exceeds capacity
         org.mockito.Mockito.doThrow(new IllegalStateException("La cantidad a llenar (500) excede la capacidad de la barrica (100)"))
                 .when(barricaService).llenar(1L, new BigDecimal("500"), 5L, "Tarea #1");

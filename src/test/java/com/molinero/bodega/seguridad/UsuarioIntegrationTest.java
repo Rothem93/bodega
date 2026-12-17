@@ -62,6 +62,9 @@ class UsuarioIntegrationTest {
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.usuario").value("ana"));
 
+        // Con un origen que no existe da 404, pero pasa el control de permisos (no 403).
+        con(ana, post("/api/operaciones/trasiego"), "{\"barricaOrigenId\": 999999, \"destinos\": [{\"barricaId\": 1, \"litros\": 1}]}")
+                .andExpect(status().isNotFound());
         con(ana, post("/api/corchos"), "{\"nombre\": \"Otro\", \"cantidad\": 1}")
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.detail").value(containsString("No tienes permiso")));

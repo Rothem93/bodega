@@ -17,6 +17,8 @@ import com.molinero.bodega.catalogo.CatalogoService;
 import com.molinero.bodega.catalogo.TipoCatalogo;
 import com.molinero.bodega.lote.LoteService;
 import java.util.Collection;
+import java.math.BigDecimal;
+import java.util.Comparator;
 import java.util.List;
 
 @Service @RequiredArgsConstructor
@@ -53,6 +55,21 @@ public class VinoServiceImpl implements VinoService {
         var vino = entity(id);
         usos.comprobarSinUsos(Referenciable.VINO, id, vino.getNombre());  // barricas, botellas y tareas pendientes
         vinoRepository.delete(vino); codigos.liberar(TipoCodigo.VINO, id);
+    }
+    @Override public List<ComponenteVino> composicion(Long vinoId) {
+        return entity(vinoId).getComposicion().entrySet().stream()
+                .map(e -> new ComponenteVino(e.getKey(), e.getValue()))
+                .sorted(Comparator.comparing(ComponenteVino::litros).reversed().thenComparing(ComponenteVino::vinoId))
+                .toList();
+    }
+    @Override @Transactional public void sumarComposicion(Long vinoId, List<ComponenteVino> componentes) {
+        var vino = entity(vinoId);
+        for (var c : componentes) {
+            if (c.vinoId().equals(vinoId)) continue;
+            entity(c.vinoId()); // 404 si no existe
+            vino.getComposicion().merge(c.vinoId(), c.litros(), BigDecimal::add);
+        }
+        vinoRepository.save(vino);
     }
     private Vino entity(Long id) { return vinoRepository.findById(id).orElseThrow(() -> new EntityNotFoundException("Vino no encontrado: " + id)); }
 

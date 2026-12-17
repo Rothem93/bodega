@@ -18,6 +18,15 @@ public record BarricaRequest(
         @PositiveOrZero BigDecimal umbralWarning,
         Long tipoBarricaId,
         Long vinoId,
-        String codigoBarras
+        String codigoBarras,
+        TipoRecipiente tipoRecipiente
 ) {
+
+    /** Sin tipo de recipiente: es una barrica. */
+    public BarricaRequest(String nombre, BigDecimal capacidad, BigDecimal cantidad, LocalDateTime fechaLlenado,
+                          LocalDateTime fechaVaciado, BigDecimal graduacion, BigDecimal umbralWarning,
+                          Long tipoBarricaId, Long vinoId, String codigoBarras) {
+        this(nombre, capacidad, cantidad, fechaLlenado, fechaVaciado, graduacion, umbralWarning, tipoBarricaId,
+                vinoId, codigoBarras, null);
+    }
 }

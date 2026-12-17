@@ -12,6 +12,6 @@ export const RUTA_POR_TIPO: Record<string, string> = {
 };
 
 export const NOMBRE_POR_TIPO: Record<string, string> = {
-  barrica: 'Barrica', botella: 'Botella', corcho: 'Corcho', canula: 'Cánula', etiqueta: 'Etiqueta',
+  barrica: 'Recipiente', botella: 'Botella', corcho: 'Corcho', canula: 'Cánula', etiqueta: 'Etiqueta',
   vino: 'Vino', lote: 'Lote', material_auxiliar: 'Material auxiliar', producto_enologico: 'Producto enológico'
 };

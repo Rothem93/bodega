@@ -1,6 +1,7 @@
 package com.molinero.bodega.escaneo.application;
 
 import com.molinero.bodega.barrica.BarricaService;
+import com.molinero.bodega.barrica.TipoRecipiente;
 import com.molinero.bodega.botella.BotellaService;
 import com.molinero.bodega.codigobarras.AsignadorCodigo;
 import com.molinero.bodega.codigobarras.TipoCodigo;
@@ -40,7 +41,9 @@ public class EtiquetasCodigo {
                 case BOTELLA -> botella(id, codigo);
                 case BARRICA -> {
                     var b = barricaService.findById(id);
-                    yield etiqueta(tipo, id, codigo, b.nombre(), b.capacidad().stripTrailingZeros().toPlainString() + " L");
+                    var litros = b.capacidad().stripTrailingZeros().toPlainString() + " L";
+                    var detalle = b.tipoRecipiente() == TipoRecipiente.BARRICA ? litros : b.tipoRecipiente().texto() + " · " + litros;
+                    yield etiqueta(tipo, id, codigo, b.nombre(), detalle);
                 }
                 case LOTE -> {
                     var l = loteService.findById(id);

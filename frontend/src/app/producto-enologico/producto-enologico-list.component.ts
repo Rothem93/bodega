@@ -3,6 +3,7 @@ import { FormsModule } from '@angular/forms';
 import { CommonModule } from '@angular/common';
 import { SiAdminDirective } from '../auth/si-admin.directive';
 import { RouterLink } from '@angular/router';
+import { UNIDADES_PRODUCTO, unidadProducto } from '../shared/stock';
 import { ApiService, Page, mensajeError } from '../shared/api.service';
 import { editarDesdeUrl } from '../shared/editar-desde-url';
 import { CatalogoOpcionesService } from '../shared/catalogo-opciones.service';
@@ -13,6 +14,7 @@ import { CampoValidadoDirective } from '../shared/campo-validado.directive';
 interface ProductoEnologico {
   id: number; nombre: string; cantidad: number; fechaCaducidad: string | null;
   umbralWarning: number | null; tipoProductoEnologicoId: number | null; codigoBarras: string | null; version: number | null;
+  unidad: string;
 }
 
 @Component({
@@ -36,11 +38,11 @@ interface ProductoEnologico {
             <tr>
               <td>{{ p.nombre }}</td>
               <td>{{ catalogo.nombre('tipos-producto-enologico', p.tipoProductoEnologicoId) }}</td>
-              <td [style.color]="p.umbralWarning && p.cantidad <= p.umbralWarning ? '#c62828' : ''">{{ p.cantidad }}</td>
+              <td [style.color]="p.umbralWarning && p.cantidad <= p.umbralWarning ? '#c62828' : ''">{{ p.cantidad }} {{ simbolo(p.unidad) }}</td>
               <td [style.color]="esCaducado(p.fechaCaducidad) ? '#c62828' : esProximoACaducar(p.fechaCaducidad) ? '#e65100' : ''">
                 {{ p.fechaCaducidad ?? '-' }}
               </td>
-              <td>{{ p.umbralWarning ?? '-' }}</td>
+              <td>{{ p.umbralWarning !== null ? p.umbralWarning + ' ' + simbolo(p.unidad) : '-' }}</td>
               <td><code>{{ p.codigoBarras ?? '-' }}</code></td>
               <td>
                 <a class="btn btn-secondary btn-sm" [routerLink]="['/movimientos']" [queryParams]="{ tipo: 'PRODUCTO_ENOLOGICO', entidadId: p.id }" style="margin-right:4px; text-decoration:none">Historial</a>
@@ -69,8 +71,9 @@ interface ProductoEnologico {
             <div class="form-group"><label for="producto-enologico-codigoBarras">Código de Barras</label><input id="producto-enologico-codigoBarras" [(ngModel)]="form.codigoBarras" name="codigoBarras"></div>
           </div>
           <div class="form-row">
-            <div class="form-group"><label for="producto-enologico-cantidad">Cantidad *</label><input id="producto-enologico-cantidad" type="number" min="0" [(ngModel)]="form.cantidad" name="cantidad" required [disabled]="editing()">@if (editing()) { <small style="color:#888">El stock se cambia con una <a [routerLink]="['/movimientos']" [queryParams]="{ tipo: 'PRODUCTO_ENOLOGICO', entidadId: editId, accion: 'entrada' }" (click)="closeForm()">entrada o ajuste</a>, que queda en el historial.</small> }</div>
-            <div class="form-group"><label for="producto-enologico-umbralWarning">Umbral Warning</label><input id="producto-enologico-umbralWarning" type="number" min="0" [(ngModel)]="form.umbralWarning" name="umbralWarning"></div>
+            <div class="form-group"><label for="producto-enologico-unidad">Unidad *</label><select id="producto-enologico-unidad" [(ngModel)]="form.unidad" name="unidad" required>@for (u of unidades; track u.valor) { <option [ngValue]="u.valor">{{ u.nombre }} ({{ u.simbolo }})</option> }</select><small style="color:#888">Los tratamientos dosifican en {{ base(form.unidad) }}/hL.</small></div>
+            <div class="form-group"><label for="producto-enologico-cantidad">Cantidad ({{ simbolo(form.unidad) }}) *</label><input id="producto-enologico-cantidad" type="number" min="0" step="0.001" [(ngModel)]="form.cantidad" name="cantidad" required [disabled]="editing()">@if (editing()) { <small style="color:#888">El stock se cambia con una <a [routerLink]="['/movimientos']" [queryParams]="{ tipo: 'PRODUCTO_ENOLOGICO', entidadId: editId, accion: 'entrada' }" (click)="closeForm()">entrada o ajuste</a>, que queda en el historial.</small> }</div>
+            <div class="form-group"><label for="producto-enologico-umbralWarning">Umbral de aviso ({{ simbolo(form.unidad) }})</label><input id="producto-enologico-umbralWarning" type="number" min="0" step="0.001" [(ngModel)]="form.umbralWarning" name="umbralWarning"></div>
           </div>
           <div class="form-row">
             <div class="form-group"><label for="producto-enologico-fechaCaducidad">Fecha Caducidad</label><input id="producto-enologico-fechaCaducidad" type="date" [(ngModel)]="form.fechaCaducidad" name="fechaCaducidad"></div>
@@ -106,7 +109,10 @@ export class ProductoEnologicoListComponent implements OnInit {
   editId = 0;
   /** Versión de la ficha al abrir el formulario: el backend da 409 si otra persona u operación la cambió entretanto. */
   editVersion: number | null = null;
-  form = { nombre: '', cantidad: 0, fechaCaducidad: null as string | null, umbralWarning: null as number | null, tipoProductoEnologicoId: null as number | null, codigoBarras: null as string | null };
+  form = { nombre: '', cantidad: 0, fechaCaducidad: null as string | null, umbralWarning: null as number | null, tipoProductoEnologicoId: null as number | null, codigoBarras: null as string | null, unidad: 'UNIDAD' as string };
+  readonly unidades = UNIDADES_PRODUCTO;
+  simbolo(u: string | null | undefined): string { return unidadProducto(u).simbolo; }
+  base(u: string | null | undefined): string { return unidadProducto(u).base; }
 
   private readonly confirmacion = inject(ConfirmacionService);
   constructor(private api: ApiService) {
@@ -119,8 +125,8 @@ export class ProductoEnologicoListComponent implements OnInit {
   }
 
   openForm(p?: ProductoEnologico) {
-    if (p) { this.editing.set(true); this.editId = p.id; this.editVersion = p.version ?? null; this.form = { nombre: p.nombre, cantidad: p.cantidad, fechaCaducidad: p.fechaCaducidad, umbralWarning: p.umbralWarning, tipoProductoEnologicoId: p.tipoProductoEnologicoId, codigoBarras: p.codigoBarras }; }
-    else { this.editing.set(false); this.form = { nombre: '', cantidad: 0, fechaCaducidad: null, umbralWarning: null, tipoProductoEnologicoId: null, codigoBarras: null }; }
+    if (p) { this.editing.set(true); this.editId = p.id; this.editVersion = p.version ?? null; this.form = { nombre: p.nombre, cantidad: p.cantidad, fechaCaducidad: p.fechaCaducidad, umbralWarning: p.umbralWarning, tipoProductoEnologicoId: p.tipoProductoEnologicoId, codigoBarras: p.codigoBarras, unidad: p.unidad }; }
+    else { this.editing.set(false); this.form = { nombre: '', cantidad: 0, fechaCaducidad: null, umbralWarning: null, tipoProductoEnologicoId: null, codigoBarras: null, unidad: 'UNIDAD' }; }
     this.errorForm.set(null);
     this.showForm.set(true);
   }

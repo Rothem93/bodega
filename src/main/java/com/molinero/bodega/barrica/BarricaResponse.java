@@ -17,7 +17,8 @@ public record BarricaResponse(
         Long tipoBarricaId,
         Long vinoId,
         String codigoBarras,
-        Long version
+        Long version,
+        TipoRecipiente tipoRecipiente
 ) {
 
     public static BarricaResponse from(Barrica b) {
@@ -25,7 +26,7 @@ public record BarricaResponse(
                 b.getId(), b.getNombre(), b.getCapacidad(), b.getCantidad(),
                 b.getFechaLlenado(), b.getFechaVaciado(), b.getGraduacion(),
                 b.getUmbralWarning(), b.getTipoBarricaId(), b.getVinoId(), b.getCodigoBarras(),
-                b.getVersion()
+                b.getVersion(), b.getTipoRecipiente()
         );
     }
 }

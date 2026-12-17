@@ -41,13 +41,13 @@ interface Opciones {
         <!-- Paso 1b: un vino puede estar en varias barricas; se embotella de una -->
         @if (opciones()!.barricas.length === 0) {
           <div style="background:#fff3e0; padding:12px 16px; border-radius:8px; color:#e65100">
-            Ninguna barrica contiene este vino con litros para embotellar.
+            Ningún recipiente contiene este vino con litros para embotellar.
           </div>
         } @else {
           <div class="form-group" style="max-width:400px; margin-bottom:12px">
-            <label for="embotellar-barricaSeleccionada">Barrica</label>
+            <label for="embotellar-barricaSeleccionada">Recipiente</label>
             <select id="embotellar-barricaSeleccionada" [(ngModel)]="barricaSeleccionada" (ngModelChange)="elegirBarrica()">
-              <option [ngValue]="null">-- Seleccione una barrica --</option>
+              <option [ngValue]="null">-- Seleccione un recipiente --</option>
               @for (o of opciones()!.barricas; track o.barrica.id) {
                 <option [ngValue]="o">{{ o.barrica.nombre }} ({{ o.barrica.cantidad }} L)</option>
               }
@@ -57,7 +57,7 @@ interface Opciones {
 
         @if (barricaSeleccionada) {
           <div style="background:#f5f0ff; padding:12px 16px; border-radius:8px; margin-bottom:20px">
-            <strong>Barrica:</strong> {{ barricaSeleccionada.barrica.nombre }} —
+            <strong>Recipiente:</strong> {{ barricaSeleccionada.barrica.nombre }} —
             <strong>Litros disponibles:</strong> <span style="font-size:18px; color:#6b2fa0">{{ barricaSeleccionada.barrica.cantidad }} L</span>
           </div>
           <!-- Paso 2: Seleccionar tamano -->

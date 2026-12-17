@@ -75,10 +75,11 @@ class PanelServiceImpl implements PanelService {
         etiquetas.findBajoUmbral().forEach(e -> lista.add(
                 new StockBajo(tipo(TipoCodigo.ETIQUETA), e.id(), e.nombre(), e.cantidad(), e.umbralWarning())));
         productos.findBajoUmbral().forEach(p -> lista.add(
-                new StockBajo(tipo(TipoCodigo.PRODUCTO_ENOLOGICO), p.id(), p.nombre(), p.cantidad(), p.umbralWarning())));
+                new StockBajo(tipo(TipoCodigo.PRODUCTO_ENOLOGICO), p.id(), p.nombre(), p.cantidad(), p.umbralWarning(),
+                        p.unidad().simbolo())));
         materiales.findBajoUmbral().forEach(m -> lista.add(
                 new StockBajo(tipo(TipoCodigo.MATERIAL_AUXILIAR), m.id(), m.nombre(), m.cantidad(), m.umbralWarning())));
-        lista.sort(Comparator.comparingInt((StockBajo s) -> s.cantidad() - s.umbralWarning()).thenComparing(StockBajo::nombre));
+        lista.sort(Comparator.comparing((StockBajo s) -> s.cantidad().subtract(s.umbralWarning())).thenComparing(StockBajo::nombre));
         return lista;
     }
 

@@ -23,11 +23,12 @@ class UsoEntidadTarea implements UsoEntidad {
     public long contarUsos(Referenciable entidad, Long id) {
         return switch (entidad) {
             case VINO -> repository.countByEstadoAndVinoId(PENDIENTE, id);
-            case BARRICA -> repository.countByEstadoAndBarricaId(PENDIENTE, id);
+            case BARRICA -> repository.countByEstadoAndBarricaId(PENDIENTE, id)
+                    + repository.countByEstadoAndBarricaDestinoId(PENDIENTE, id);
             case CORCHO -> repository.countByEstadoAndCorchoId(PENDIENTE, id);
             case CANULA -> repository.countByEstadoAndCanulaId(PENDIENTE, id);
             case ETIQUETA -> repository.contarConEtiqueta(PENDIENTE, id);
-            case BOTELLA, LOTE -> 0;
+            case BOTELLA, LOTE, PRODUCTO_ENOLOGICO -> 0;
         };
     }
 

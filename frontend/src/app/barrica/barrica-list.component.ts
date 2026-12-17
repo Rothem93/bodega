@@ -3,6 +3,7 @@ import { FormsModule } from '@angular/forms';
 import { CommonModule } from '@angular/common';
 import { SiAdminDirective } from '../auth/si-admin.directive';
 import { RouterLink } from '@angular/router';
+import { unidadProducto } from '../shared/stock';
 import { ApiService, Page, mensajeError } from '../shared/api.service';
 import { editarDesdeUrl } from '../shared/editar-desde-url';
 import { CatalogoOpcionesService } from '../shared/catalogo-opciones.service';
@@ -10,8 +11,12 @@ import { FichaModalComponent } from '../shared/ficha-modal.component';
 import { ConfirmacionService } from '../shared/confirmacion.service';
 import { CampoValidadoDirective } from '../shared/campo-validado.directive';
 
+type TipoRecipiente = 'BARRICA' | 'DEPOSITO' | 'TINA';
+
+export const TIPOS_RECIPIENTE: Record<TipoRecipiente, string> = { BARRICA: 'Barrica', DEPOSITO: 'Depósito', TINA: 'Tina' };
+
 interface Barrica {
-  id: number; nombre: string; capacidad: number; cantidad: number;
+  id: number; nombre: string; tipoRecipiente: TipoRecipiente; capacidad: number; cantidad: number;
   fechaLlenado: string | null; fechaVaciado: string | null;
   graduacion: number | null; umbralWarning: number | null;
   tipoBarricaId: number | null; vinoId: number | null; codigoBarras: string | null; version: number | null;
@@ -20,9 +25,14 @@ interface Vino { id: number; nombre: string; }
 type BarricaForm = Omit<Barrica, 'id' | 'version'>;
 
 const FORM_VACIO: BarricaForm = {
-  nombre: '', capacidad: 0, cantidad: 0, fechaLlenado: null, fechaVaciado: null,
+  nombre: '', tipoRecipiente: 'BARRICA', capacidad: 0, cantidad: 0, fechaLlenado: null, fechaVaciado: null,
   graduacion: null, umbralWarning: null, tipoBarricaId: null, vinoId: null, codigoBarras: null
 };
+
+interface OperacionFicha {
+  id: number; tipo: string; fecha: string; barricaOrigenId: number | null; litros: number; mermaLitros: number;
+  origenes: { barricaId: number }[]; productoEnologicoId: number | null; cantidadProducto: number | null; dosis: number | null;
+}
 
 @Component({
   selector: 'app-barrica-list',
@@ -31,18 +41,25 @@ const FORM_VACIO: BarricaForm = {
   template: `
     <div class="card">
       <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px">
-        <h2>Barricas</h2>
+        <h2>Recipientes</h2>
         <div class="cabecera-acciones">
           <a class="btn btn-secondary" routerLink="/codigos" [queryParams]="{ tipo: 'barrica' }">Imprimir códigos</a>
-          <button *siAdmin class="btn btn-primary" (click)="openForm()">+ Nueva Barrica</button>
+          <button *siAdmin class="btn btn-primary" (click)="openForm()">+ Nuevo recipiente</button>
         </div>
+      </div>
+
+      <div class="chips" role="group" aria-label="Filtrar por tipo de recipiente">
+        <button type="button" class="chip" [class.active]="filtroTipo() === null" [attr.aria-pressed]="filtroTipo() === null" (click)="filtrar(null)">Todos</button>
+        @for (t of tiposRecipiente; track t) {
+          <button type="button" class="chip" [class.active]="filtroTipo() === t" [attr.aria-pressed]="filtroTipo() === t" (click)="filtrar(t)">{{ nombreRecipiente(t) }}</button>
+        }
       </div>
 
       @if (errorListado()) { <div class="alert alert-error" role="alert">{{ errorListado() }}</div> }
       <div class="table-responsive"><table>
         <thead>
           <tr>
-            <th>Nombre</th><th>Tipo</th><th>Vino</th><th>Capacidad</th><th>Cantidad</th><th>Graduación</th>
+            <th>Nombre</th><th>Recipiente</th><th>Tipo de barrica</th><th>Vino</th><th>Capacidad</th><th>Cantidad</th><th>Graduación</th>
             <th>Cód. Barras</th><th>Acciones</th>
           </tr>
         </thead>
@@ -50,7 +67,8 @@ const FORM_VACIO: BarricaForm = {
           @for (b of items(); track b.id) {
             <tr>
               <td>{{ b.nombre }}</td>
-              <td>{{ catalogo.nombre('tipos-barrica', b.tipoBarricaId) }}</td>
+              <td>{{ nombreRecipiente(b.tipoRecipiente) }}</td>
+              <td>{{ b.tipoRecipiente === 'BARRICA' ? catalogo.nombre('tipos-barrica', b.tipoBarricaId) : '' }}</td>
               <td>{{ nombreVino(b.vinoId) }}</td>
               <td>{{ b.capacidad }}L</td>
               <td [style.color]="b.umbralWarning && b.cantidad <= b.umbralWarning ? '#c62828' : ''">
@@ -64,6 +82,8 @@ const FORM_VACIO: BarricaForm = {
                 <button *siAdmin class="btn btn-danger btn-sm" (click)="eliminar(b.id)" style="margin-left:4px">Eliminar</button>
               </td>
             </tr>
+          } @empty {
+            <tr><td colspan="9" style="text-align:center; color:#888">No hay recipientes{{ filtroTipo() ? ' de este tipo' : '' }}.</td></tr>
           }
         </tbody>
       </table></div>
@@ -79,13 +99,21 @@ const FORM_VACIO: BarricaForm = {
 
     @if (showForm()) {
       <app-ficha-modal (cerrar)="closeForm()">
-        <h3>{{ editing() ? 'Editar' : 'Nueva' }} Barrica</h3>
+        <h3>{{ editing() ? 'Editar' : 'Nuevo' }} recipiente</h3>
         <form ngNativeValidate (ngSubmit)="guardar()">
           <div class="form-row">
             <div class="form-group">
               <label for="barrica-nombre">Nombre *</label>
               <input id="barrica-nombre" [(ngModel)]="form.nombre" name="nombre" required>
             </div>
+            <div class="form-group">
+              <label for="barrica-tipoRecipiente">Recipiente *</label>
+              <select id="barrica-tipoRecipiente" [(ngModel)]="form.tipoRecipiente" (ngModelChange)="cambiarRecipiente($event)" name="tipoRecipiente" required>
+                @for (t of tiposRecipiente; track t) { <option [ngValue]="t">{{ nombreRecipiente(t) }}</option> }
+              </select>
+            </div>
+          </div>
+          <div class="form-row">
             <div class="form-group">
               <label for="barrica-codigoBarras">Código de Barras</label>
               <input id="barrica-codigoBarras" [(ngModel)]="form.codigoBarras" name="codigoBarras">
@@ -101,12 +129,14 @@ const FORM_VACIO: BarricaForm = {
               <input id="barrica-cantidad" type="number" min="0" step="any" [(ngModel)]="form.cantidad" name="cantidad" required [disabled]="editing()">@if (editing()) { <small style="color:#888">El stock se cambia con una <a [routerLink]="['/movimientos']" [queryParams]="{ tipo: 'BARRICA', entidadId: editId, accion: 'ajuste' }" (click)="closeForm()">tarea o un ajuste</a>, que queda en el historial.</small> }
             </div>
           </div>
-          <div class="form-group"><label for="barrica-tipoBarricaId">Tipo</label>
-            <select id="barrica-tipoBarricaId" [(ngModel)]="form.tipoBarricaId" name="tipoBarricaId">
-              <option [ngValue]="null">-</option>
-              @for (t of tipos(); track t.id) { <option [ngValue]="t.id">{{ t.nombre }}</option> }
-            </select>
-          </div>
+          @if (form.tipoRecipiente === 'BARRICA') {
+            <div class="form-group"><label for="barrica-tipoBarricaId">Tipo de barrica</label>
+              <select id="barrica-tipoBarricaId" [(ngModel)]="form.tipoBarricaId" name="tipoBarricaId">
+                <option [ngValue]="null">-</option>
+                @for (t of tipos(); track t.id) { <option [ngValue]="t.id">{{ t.nombre }}</option> }
+              </select>
+            </div>
+          }
           <!-- El vino lo fijan las tareas de llenado y lo borran el vaciado y la limpieza; aquí se puede corregir. -->
           <div class="form-group">
             <label for="barrica-vinoId">Vino que contiene</label>
@@ -125,6 +155,17 @@ const FORM_VACIO: BarricaForm = {
               <input id="barrica-umbralWarning" type="number" min="0" step="any" [(ngModel)]="form.umbralWarning" name="umbralWarning">
             </div>
           </div>
+          @if (operaciones().length) {
+            <section aria-labelledby="barrica-operaciones-titulo" style="margin-top:12px">
+              <h4 id="barrica-operaciones-titulo" style="margin:0 0 6px; font-size:14px">Últimas operaciones
+                <a routerLink="/operaciones" (click)="closeForm()" style="font-weight:normal; font-size:13px">Ver todas</a></h4>
+              <ul style="list-style:none; margin:0; padding:0; font-size:13px">
+                @for (op of operaciones(); track op.id) {
+                  <li style="padding:2px 0">{{ op.fecha | date:'short' }} · {{ op.texto }}</li>
+                }
+              </ul>
+            </section>
+          }
           @if (errorForm()) { <div class="alert alert-error" role="alert">{{ errorForm() }}</div> }
           <div style="display:flex; gap:8px; margin-top:16px">
             <button type="submit" class="btn btn-primary">Guardar</button>
@@ -136,6 +177,8 @@ const FORM_VACIO: BarricaForm = {
   `
 })
 export class BarricaListComponent implements OnInit {
+  /** Últimas operaciones del recipiente abierto (texto ya montado). */
+  operaciones = signal<{ id: number; fecha: string; texto: string }[]>([]);
   readonly catalogo = inject(CatalogoOpcionesService);
   readonly tipos = this.catalogo.opciones('tipos-barrica');
   items = signal<Barrica[]>([]);
@@ -152,6 +195,9 @@ export class BarricaListComponent implements OnInit {
   editVersion: number | null = null;
   form: BarricaForm = { ...FORM_VACIO };
   vinos = signal<Vino[]>([]);
+  readonly tiposRecipiente = Object.keys(TIPOS_RECIPIENTE) as TipoRecipiente[];
+  /** Filtro del listado ({@code ?tipoRecipiente=}); nulo, todos. */
+  readonly filtroTipo = signal<TipoRecipiente | null>(null);
 
   private readonly confirmacion = inject(ConfirmacionService);
   constructor(private api: ApiService) {
@@ -167,8 +213,20 @@ export class BarricaListComponent implements OnInit {
     return this.vinos().find(v => v.id === id)?.nombre ?? '-';
   }
 
+  nombreRecipiente(t: TipoRecipiente): string { return TIPOS_RECIPIENTE[t] ?? t; }
+
+  filtrar(tipo: TipoRecipiente | null) {
+    this.filtroTipo.set(tipo);
+    this.load(0);
+  }
+
+  /** El tipo de barrica (roble…) solo vale para barricas: el backend lo rechaza en depósitos y tinas. */
+  cambiarRecipiente(tipo: TipoRecipiente) {
+    if (tipo !== 'BARRICA') this.form.tipoBarricaId = null;
+  }
+
   load(page: number) {
-    this.api.getPage<Barrica>('barricas', page).subscribe(p => {
+    this.api.getPage<Barrica>('barricas', page, 20, { tipoRecipiente: this.filtroTipo() }).subscribe(p => {
       this.page.set(p);
       this.items.set(p.content);
       this.currentPage.set(p.number);
@@ -178,9 +236,31 @@ export class BarricaListComponent implements OnInit {
   openForm(b?: Barrica) {
     // Al editar se conservan las fechas de llenado y vaciado; antes se enviaban a null y se perdían.
     if (b) { const { id, version, ...datos } = b; this.editing.set(true); this.editId = id; this.editVersion = version ?? null; this.form = { ...datos }; }
-    else { this.editing.set(false); this.form = { ...FORM_VACIO }; }
+    else { this.editing.set(false); this.form = { ...FORM_VACIO, tipoRecipiente: this.filtroTipo() ?? 'BARRICA' }; }
     this.errorForm.set(null);
+    this.operaciones.set([]);
+    if (b) this.cargarOperaciones(b.id);
     this.showForm.set(true);
+  }
+
+  /** Historial del recipiente (trasiegos, rellenos, mermas, coupages y tratamientos) para la ficha. */
+  private cargarOperaciones(id: number) {
+    this.api.getPage<OperacionFicha>('operaciones', 0, 10, { barricaId: id }).subscribe(p => {
+      const ops = p.content;
+      const pintar = (productos: { id: number; nombre: string; unidad: string }[]) => this.operaciones.set(ops.map(op => {
+        const producto = productos.find(x => x.id === op.productoEnologicoId);
+        const texto = op.tipo === 'TRATAMIENTO'
+          ? `Tratamiento: ${producto?.nombre ?? '#' + op.productoEnologicoId} ${op.cantidadProducto} ${unidadProducto(producto?.unidad).simbolo} (${op.dosis}/hL)`
+          : op.tipo === 'MERMA' ? `Merma: ${op.mermaLitros} L`
+          : `${op.tipo.charAt(0) + op.tipo.slice(1).toLowerCase()}: ${op.barricaOrigenId === id || op.origenes.some(o => o.barricaId === id) ? 'salen' : 'entran'} ${op.litros} L`;
+        return { id: op.id, fecha: op.fecha, texto };
+      }));
+      if (ops.some(op => op.productoEnologicoId)) {
+        this.api.getPage<{ id: number; nombre: string; unidad: string }>('productos-enologicos', 0, 500).subscribe(pp => pintar(pp.content));
+      } else {
+        pintar([]);
+      }
+    });
   }
 
   closeForm() { this.showForm.set(false); }
@@ -197,7 +277,7 @@ export class BarricaListComponent implements OnInit {
 
   async eliminar(id: number) {
     const nombre = this.items().find(x => x.id === id)?.nombre;
-    const mensaje = `¿Eliminar la barrica${nombre ? ` «${nombre}»` : ''}? No se puede deshacer.`;
+    const mensaje = `¿Eliminar el recipiente${nombre ? ` «${nombre}»` : ''}? No se puede deshacer.`;
     if (!(await this.confirmacion.pedir(mensaje, { aceptar: 'Eliminar', peligro: true }))) return;
     this.api.delete(`barricas/${id}`).subscribe({
       next: () => { this.errorListado.set(null); this.load(this.currentPage()); },

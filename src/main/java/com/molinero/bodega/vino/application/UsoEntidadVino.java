@@ -6,7 +6,7 @@ import com.molinero.bodega.vino.infrastructure.persistence.VinoRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
-/** Un lote no se borra mientras algún vino lo tenga. */
+/** Un lote no se borra mientras algún vino lo tenga, ni un vino mientras forme parte de un coupage. */
 @Component
 @RequiredArgsConstructor
 class UsoEntidadVino implements UsoEntidad {
@@ -15,7 +15,11 @@ class UsoEntidadVino implements UsoEntidad {
 
     @Override
     public long contarUsos(Referenciable entidad, Long id) {
-        return entidad == Referenciable.LOTE ? repository.countByLoteId(id) : 0;
+        return switch (entidad) {
+            case LOTE -> repository.countByLoteId(id);
+            case VINO -> repository.countConComponente(id);
+            default -> 0;
+        };
     }
 
     @Override

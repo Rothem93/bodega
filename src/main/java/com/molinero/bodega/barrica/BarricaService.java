@@ -11,6 +11,9 @@ public interface BarricaService {
 
     Page<BarricaResponse> findAll(Pageable pageable);
 
+    /** Solo los recipientes del tipo; con {@code tipo} nulo, todos. */
+    Page<BarricaResponse> findAll(Pageable pageable, TipoRecipiente tipo);
+
     BarricaResponse findById(Long id);
 
     BarricaResponse findByCodigoBarras(String codigoBarras);
@@ -42,6 +45,12 @@ public interface BarricaService {
 
     /** Llena la barrica con {@code cantidad} litros del vino indicado; si contiene otro vino, hay que vaciarla antes. */
     void llenar(Long id, BigDecimal cantidad, Long vinoId, String referencia);
+
+    /**
+     * Añade {@code litros} del vino a la barrica (trasiego, relleno): debe estar vacía o contener ese mismo vino y no
+     * pasar de su capacidad; 409 si no. Si estaba vacía, fija el vino y la fecha de llenado.
+     */
+    void recibir(Long id, BigDecimal litros, Long vinoId, OrigenMovimiento origen);
 
     /** Vacía y limpia la barrica; los litros que tuviera salen como movimiento LIMPIEZA. */
     void limpiar(Long id, String referencia);

@@ -2,7 +2,7 @@ import { Component, OnDestroy, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { CommonModule } from '@angular/common';
 import { ApiService } from '../shared/api.service';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { RUTA_POR_TIPO } from '../shared/rutas';
 import { Capacitor } from '@capacitor/core';
 import { CampoValidadoDirective } from '../shared/campo-validado.directive';
@@ -12,7 +12,7 @@ declare const Html5Qrcode: any;
 @Component({
   selector: 'app-scanner',
   standalone: true,
-  imports: [CampoValidadoDirective, FormsModule, CommonModule],
+  imports: [CampoValidadoDirective, FormsModule, CommonModule, RouterLink],
   template: `
     <div class="card">
       <h2>Escanear Código de Barras</h2>
@@ -54,11 +54,16 @@ declare const Html5Qrcode: any;
               <span class="badge badge-{{ resultado()!.tipo }}">{{ resultado()!.tipo | uppercase }}</span>
               <strong style="margin-left: 8px; font-size: 18px">{{ resultado()!.nombre }}</strong>
             </div>
-            <div style="display:flex; gap:8px">
+            <div style="display:flex; gap:8px; flex-wrap:wrap; justify-content:flex-end">
               <!-- Acción habitual según lo escaneado, además de abrir su ficha. -->
               @switch (resultado()!.tipo) {
                 @case ('botella') { <button class="btn btn-success btn-sm" (click)="vender()">Vender</button> }
-                @case ('barrica') { <button class="btn btn-success btn-sm" (click)="programarTarea()">Programar tarea</button> }
+                @case ('barrica') {
+                  <button class="btn btn-success btn-sm" (click)="programarTarea()">Programar tarea</button>
+                  <a class="btn btn-secondary btn-sm" routerLink="/operaciones" [queryParams]="{ origen: resultado()!.id }">Trasegar</a>
+                  <a class="btn btn-secondary btn-sm" routerLink="/operaciones" [queryParams]="{ accion: 'relleno', destino: resultado()!.id }">Rellenar</a>
+                  <a class="btn btn-secondary btn-sm" routerLink="/operaciones" [queryParams]="{ accion: 'merma', origen: resultado()!.id }">Merma</a>
+                }
                 @case ('vino') { <button class="btn btn-success btn-sm" (click)="embotellar()">Embotellar</button> }
               }
               <button class="btn btn-primary btn-sm" (click)="irADetalle()">Ver ficha</button>

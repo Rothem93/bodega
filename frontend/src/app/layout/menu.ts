@@ -17,6 +17,7 @@ export const GRUPOS_MENU: GrupoMenu[] = [
     items: [
       { ruta: '/panel', texto: 'Inicio' },
       { ruta: '/scanner', texto: 'Escanear' },
+      { ruta: '/operaciones', texto: 'Operaciones' },
       { ruta: '/embotellar', texto: 'Embotellar' },
       { ruta: '/ventas', texto: 'Ventas' },
       { ruta: '/tareas', texto: 'Tareas' }
@@ -27,7 +28,7 @@ export const GRUPOS_MENU: GrupoMenu[] = [
     items: [
       { ruta: '/vinos', texto: 'Vinos' },
       { ruta: '/lotes', texto: 'Lotes' },
-      { ruta: '/barricas', texto: 'Barricas' },
+      { ruta: '/barricas', texto: 'Recipientes' },
       { ruta: '/botellas', texto: 'Botellas' }
     ]
   },

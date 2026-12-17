@@ -8,24 +8,25 @@ import { ConfirmacionService } from '../shared/confirmacion.service';
 import { CampoValidadoDirective } from '../shared/campo-validado.directive';
 
 type Estado = 'PENDIENTE' | 'EN_PROCESO' | 'COMPLETADA' | 'ERROR' | 'CANCELADA';
-type Tipo = 'VACIADO' | 'LLENADO' | 'QUIMICOS_CONTROLES' | 'LIMPIADO' | 'EMBOTELLADO';
+type Tipo = 'VACIADO' | 'LLENADO' | 'QUIMICOS_CONTROLES' | 'LIMPIADO' | 'EMBOTELLADO' | 'TRASIEGO';
 
 interface Tarea {
   id: number; tipo: Tipo; estado: Estado; fechaProgramada: string; fechaEjecucion: string | null;
   barricaId: number | null; vinoId: number | null; litros: number | null;
   cantidadBotellas: number | null; litrosPorBotella: number | null;
-  observaciones: string | null; errorDetalle: string | null;
+  observaciones: string | null; errorDetalle: string | null; barricaDestinoId: number | null;
 }
 interface Barrica { id: number; nombre: string; capacidad: number; cantidad: number; vinoId: number | null; }
 interface Vino { id: number; nombre: string; }
 interface TareaForm {
   tipo: Tipo; fechaProgramada: string; barricaId: number | null; vinoId: number | null;
-  litros: number | null; observaciones: string | null;
+  litros: number | null; observaciones: string | null; barricaDestinoId: number | null;
 }
 
 const ESTADOS: Estado[] = ['PENDIENTE', 'EN_PROCESO', 'COMPLETADA', 'ERROR', 'CANCELADA'];
 const TIPOS: { valor: Tipo; nombre: string }[] = [
   { valor: 'LLENADO', nombre: 'Llenado' },
+  { valor: 'TRASIEGO', nombre: 'Trasiego' },
   { valor: 'VACIADO', nombre: 'Vaciado' },
   { valor: 'LIMPIADO', nombre: 'Limpieza' },
   { valor: 'QUIMICOS_CONTROLES', nombre: 'Químicos / controles' },
@@ -74,7 +75,7 @@ function ahoraLocal(): string {
       @if (errorListado()) { <div class="alert alert-error" role="alert">{{ errorListado() }}</div> }
 
       <div class="table-responsive"><table>
-        <thead><tr><th>Programada</th><th>Tipo</th><th>Estado</th><th>Barrica</th><th style="min-width:200px">Detalle</th><th>Ejecutada</th><th>Acciones</th></tr></thead>
+        <thead><tr><th>Programada</th><th>Tipo</th><th>Estado</th><th>Recipiente</th><th style="min-width:200px">Detalle</th><th>Ejecutada</th><th>Acciones</th></tr></thead>
         <tbody>
           @for (t of items(); track t.id) {
             <tr>
@@ -131,9 +132,9 @@ function ahoraLocal(): string {
             </div>
             <a class="btn btn-primary" routerLink="/embotellar" style="text-decoration:none">Ir al asistente de embotellado</a>
           } @else {
-            <div class="form-group"><label for="tarea-barricaId">Barrica *</label>
+            <div class="form-group"><label for="tarea-barricaId">Recipiente *</label>
               <select id="tarea-barricaId" [(ngModel)]="form.barricaId" name="barricaId" required>
-                <option [ngValue]="null">-- Seleccione una barrica --</option>
+                <option [ngValue]="null">-- Seleccione un recipiente --</option>
                 @for (b of barricas(); track b.id) {
                   <option [ngValue]="b.id">{{ b.nombre }} · {{ b.cantidad }} / {{ b.capacidad }} L{{ b.vinoId ? ' · ' + nombreVino(b.vinoId) : '' }}</option>
                 }
@@ -149,6 +150,23 @@ function ahoraLocal(): string {
                 </div>
                 <div class="form-group"><label for="tarea-litros">Litros</label>
                   <input id="tarea-litros" type="number" min="0.001" step="0.001" [(ngModel)]="form.litros" name="litros" placeholder="Hasta la capacidad">
+                </div>
+              </div>
+            }
+            @if (form.tipo === 'TRASIEGO') {
+              <div class="form-row">
+                <div class="form-group"><label for="tarea-barricaDestinoId">Destino *</label>
+                  <select id="tarea-barricaDestinoId" [(ngModel)]="form.barricaDestinoId" name="barricaDestinoId" required>
+                    <option [ngValue]="null">-- Seleccione un recipiente --</option>
+                    @for (b of barricas(); track b.id) {
+                      @if (b.id !== form.barricaId) {
+                        <option [ngValue]="b.id">{{ b.nombre }} · {{ b.cantidad }} / {{ b.capacidad }} L{{ b.vinoId ? ' · ' + nombreVino(b.vinoId) : '' }}</option>
+                      }
+                    }
+                  </select>
+                </div>
+                <div class="form-group"><label for="tarea-litros-trasiego">Litros</label>
+                  <input id="tarea-litros-trasiego" type="number" min="0.001" step="0.001" [(ngModel)]="form.litros" name="litros" placeholder="Todo lo que tenga">
                 </div>
               </div>
             }
@@ -227,6 +245,7 @@ export class TareaListComponent implements OnInit {
   detalle(t: Tarea): string {
     switch (t.tipo) {
       case 'LLENADO': return `${this.nombreVino(t.vinoId)} · ${t.litros !== null ? t.litros + ' L' : 'hasta la capacidad'}`;
+      case 'TRASIEGO': return `${t.litros !== null ? t.litros + ' L' : 'Todo'} a ${this.nombreBarrica(t.barricaDestinoId)}`;
       case 'EMBOTELLADO': return `${t.cantidadBotellas} botellas de ${t.litrosPorBotella ?? 0.75} L de ${this.nombreVino(t.vinoId)}`;
       default: return '';
     }
@@ -270,11 +289,14 @@ export class TareaListComponent implements OnInit {
 
   cambiarTipo() {
     // Campos que el backend rechaza en otros tipos.
-    if (this.form.tipo !== 'LLENADO') { this.form.vinoId = null; this.form.litros = null; }
+    if (this.form.tipo !== 'LLENADO') this.form.vinoId = null;
+    if (this.form.tipo !== 'LLENADO' && this.form.tipo !== 'TRASIEGO') this.form.litros = null;
+    if (this.form.tipo !== 'TRASIEGO') this.form.barricaDestinoId = null;
   }
 
   puedeGuardar(): boolean {
-    return !!this.form.fechaProgramada && !!this.form.barricaId && (this.form.tipo !== 'LLENADO' || !!this.form.vinoId);
+    return !!this.form.fechaProgramada && !!this.form.barricaId && (this.form.tipo !== 'LLENADO' || !!this.form.vinoId)
+      && (this.form.tipo !== 'TRASIEGO' || (!!this.form.barricaDestinoId && this.form.barricaDestinoId !== this.form.barricaId));
   }
 
   guardar() {
@@ -317,7 +339,7 @@ export class TareaListComponent implements OnInit {
   }
 
   private formVacio(): TareaForm {
-    return { tipo: 'LLENADO', fechaProgramada: ahoraLocal(), barricaId: null, vinoId: null, litros: null, observaciones: null };
+    return { tipo: 'LLENADO', fechaProgramada: ahoraLocal(), barricaId: null, vinoId: null, litros: null, observaciones: null, barricaDestinoId: null };
   }
 
   private cargarBarricas() {
