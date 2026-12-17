@@ -1,5 +1,6 @@
 import { Component, OnInit, signal, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { RouterLink } from '@angular/router';
 import { CommonModule } from '@angular/common';
 import { SiAdminDirective } from '../auth/si-admin.directive';
 import { ApiService, Page, mensajeError } from '../shared/api.service';
@@ -16,12 +17,15 @@ interface Lote {
 @Component({
   selector: 'app-lote-list',
   standalone: true,
-  imports: [CampoValidadoDirective, FichaModalComponent, FormsModule, CommonModule, SiAdminDirective],
+  imports: [CampoValidadoDirective, FichaModalComponent, FormsModule, CommonModule, RouterLink, SiAdminDirective],
   template: `
     <div class="card">
       <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px">
         <h2>Lotes</h2>
-        <button *siAdmin class="btn btn-primary" (click)="openForm()">+ Nuevo Lote</button>
+        <div class="cabecera-acciones">
+          <a class="btn btn-secondary" routerLink="/codigos" [queryParams]="{ tipo: 'lote' }">Imprimir códigos</a>
+          <button *siAdmin class="btn btn-primary" (click)="openForm()">+ Nuevo Lote</button>
+        </div>
       </div>
       @if (errorListado()) { <div class="alert alert-error" role="alert">{{ errorListado() }}</div> }
       <div class="table-responsive"><table>

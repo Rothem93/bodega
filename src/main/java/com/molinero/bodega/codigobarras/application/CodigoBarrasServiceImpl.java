@@ -10,6 +10,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Optional;
+import java.util.function.Consumer;
 
 @Service
 @RequiredArgsConstructor
@@ -61,6 +62,23 @@ public class CodigoBarrasServiceImpl implements CodigoBarrasService {
     @Transactional
     public void liberar(TipoCodigo tipo, Long id) {
         repository.findByTipoAndEntidadId(tipo, id).ifPresent(repository::delete);
+    }
+
+    @Override
+    @Transactional
+    public String asegurar(TipoCodigo tipo, Long id, String codigoActual, Consumer<String> guardar) {
+        var actual = normalizar(codigoActual);
+        if (actual != null) {
+            return actual;
+        }
+        var base = CodigoBarrasService.codigoGenerado(tipo, id);
+        var codigo = base;
+        for (int sufijo = 2; repository.findByCodigo(codigo).filter(c -> !esDe(c, tipo, id)).isPresent(); sufijo++) {
+            codigo = base + "-" + sufijo;
+        }
+        guardar.accept(codigo);
+        registrar(tipo, id, codigo);
+        return codigo;
     }
 
     @Override

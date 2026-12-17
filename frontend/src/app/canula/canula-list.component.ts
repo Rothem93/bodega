@@ -23,7 +23,10 @@ interface Canula {
     <div class="card">
       <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px">
         <h2>Cánulas</h2>
-        <button *siAdmin class="btn btn-primary" (click)="openForm()">+ Nueva Cánula</button>
+        <div class="cabecera-acciones">
+          <a class="btn btn-secondary" routerLink="/codigos" [queryParams]="{ tipo: 'canula' }">Imprimir códigos</a>
+          <button *siAdmin class="btn btn-primary" (click)="openForm()">+ Nueva Cánula</button>
+        </div>
       </div>
       @if (errorListado()) { <div class="alert alert-error" role="alert">{{ errorListado() }}</div> }
       <div class="table-responsive"><table>

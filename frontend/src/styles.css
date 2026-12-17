@@ -34,6 +34,7 @@ body {
   transition: opacity 0.2s;
 }
 
+a.btn { display: inline-block; text-decoration: none; }
 .btn:hover { opacity: 0.85; }
 
 .btn-primary { background: #6b2fa0; color: white; }
@@ -229,3 +230,15 @@ dialog.confirmacion { width: min(90vw, 420px); }
   padding: 4px 12px; font-size: 13px; cursor: pointer;
 }
 .chip.active { background: #6b2fa0; border-color: #6b2fa0; color: white; }
+
+/* Botones de la cabecera de un listado (imprimir códigos, nuevo…). */
+.cabecera-acciones { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+
+/* Impresión (pegatinas de /codigos): solo el contenido marcado para imprimir, sin el menú ni márgenes. */
+@page { size: A4; margin: 0; }
+@media print {
+  body { background: white; }
+  .sidebar, .topbar, .tabbar, .no-imprimir { display: none !important; }
+  .contenido { margin: 0 !important; padding: 0 !important; min-height: 0 !important; }
+  .container { padding: 0 !important; max-width: none !important; }
+}

@@ -26,6 +26,7 @@ export const routes: Routes = [
       { path: 'usuarios', loadComponent: () => import('./usuario/usuario-list.component').then(m => m.UsuarioListComponent), canActivate: [adminGuard] },
       { path: 'cuenta', loadComponent: () => import('./cuenta/cuenta.component').then(m => m.CuentaComponent) },
       { path: 'catalogo', loadComponent: () => import('./catalogo/catalogo.component').then(m => m.CatalogoComponent) },
+      { path: 'codigos', loadComponent: () => import('./codigos/codigos.component').then(m => m.CodigosComponent) },
       { path: 'embotellar', loadComponent: () => import('./embotellar/embotellar.component').then(m => m.EmbotellarComponent) },
     ]
   },

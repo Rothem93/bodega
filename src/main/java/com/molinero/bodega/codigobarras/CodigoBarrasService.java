@@ -1,6 +1,7 @@
 package com.molinero.bodega.codigobarras;
 
 import java.util.Optional;
+import java.util.function.Consumer;
 
 /**
  * Registro único de códigos de barras de todas las entidades: un mismo código no puede estar en dos entidades,
@@ -12,11 +13,16 @@ import java.util.Optional;
 public interface CodigoBarrasService {
 
     /** Prefijo de los códigos que se generan para las botellas; no se admite en un código escrito a mano. */
-    String PREFIJO_BOTELLA = "BOT-";
+    String PREFIJO_BOTELLA = TipoCodigo.BOTELLA.prefijo();
+
+    /** Código que genera la aplicación para una entidad: prefijo del tipo e id ({@code COR-000012}). */
+    static String codigoGenerado(TipoCodigo tipo, Long id) {
+        return tipo.prefijo() + "%06d".formatted(id);
+    }
 
     /** Código que recibe una botella sin código propio. Depende del id, así que se asigna tras guardarla. */
     static String codigoBotella(Long id) {
-        return PREFIJO_BOTELLA + "%06d".formatted(id);
+        return codigoGenerado(TipoCodigo.BOTELLA, id);
     }
 
     /**
@@ -33,6 +39,17 @@ public interface CodigoBarrasService {
     void registrar(TipoCodigo tipo, Long id, String codigo);
 
     void liberar(TipoCodigo tipo, Long id);
+
+    /**
+     * Para una entidad sin código: genera uno libre ({@link #codigoGenerado}, con sufijo {@code -2}, {@code -3}… si
+     * alguien ya lo escribió a mano en otra ficha), se lo pasa a {@code guardar} para que lo ponga en la entidad y lo
+     * registra. Si la entidad ya tiene código, lo devuelve sin tocar nada.
+     *
+     * @param codigoActual el código que tiene ahora la entidad, o nulo
+     * @param guardar      pone el código en la entidad y la guarda, en la transacción de quien llama
+     * @return el código de la entidad
+     */
+    String asegurar(TipoCodigo tipo, Long id, String codigoActual, Consumer<String> guardar);
 
     Optional<CodigoAsignado> buscar(String codigo);
 }

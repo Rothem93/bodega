@@ -23,7 +23,10 @@ interface ProductoEnologico {
     <div class="card">
       <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px">
         <h2>Productos Enológicos</h2>
-        <button *siAdmin class="btn btn-primary" (click)="openForm()">+ Nuevo Producto</button>
+        <div class="cabecera-acciones">
+          <a class="btn btn-secondary" routerLink="/codigos" [queryParams]="{ tipo: 'producto_enologico' }">Imprimir códigos</a>
+          <button *siAdmin class="btn btn-primary" (click)="openForm()">+ Nuevo Producto</button>
+        </div>
       </div>
       @if (errorListado()) { <div class="alert alert-error" role="alert">{{ errorListado() }}</div> }
       <div class="table-responsive"><table>

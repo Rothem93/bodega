@@ -15,6 +15,7 @@
             "outputPath": "dist/bodega-frontend",
             "index": "src/index.html",
             "browser": "src/main.ts",
+            "allowedCommonJsDependencies": ["jsbarcode"],
             "polyfills": [
               "zone.js"
             ],

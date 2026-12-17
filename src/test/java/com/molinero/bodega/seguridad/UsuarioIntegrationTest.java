@@ -53,6 +53,9 @@ class UsuarioIntegrationTest {
                 .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString(), "$.id");
 
         mockMvc.perform(get("/api/corchos").header("Authorization", ana)).andExpect(status().isOk());
+        con(ana, post("/api/escaneo/etiquetas"), "{\"tipo\": \"CORCHO\", \"ids\": [%d]}".formatted(corcho))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].codigo").value("COR-%06d".formatted(corcho)));
         con(ana, post("/api/movimientos/entrada"), """
                 {"tipo": "CORCHO", "entidadId": %d, "cantidad": 5}
                 """.formatted(corcho))

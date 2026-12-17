@@ -43,7 +43,10 @@ export const GRUPOS_MENU: GrupoMenu[] = [
   },
   {
     titulo: 'Control',
-    items: [{ ruta: '/movimientos', texto: 'Movimientos de stock' }]
+    items: [
+      { ruta: '/movimientos', texto: 'Movimientos de stock' },
+      { ruta: '/codigos', texto: 'Imprimir códigos' }
+    ]
   },
   {
     titulo: 'Configuración',

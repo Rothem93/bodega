@@ -1,5 +1,6 @@
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { RouterLink } from '@angular/router';
 import { CommonModule } from '@angular/common';
 import { SiAdminDirective } from '../auth/si-admin.directive';
 import { ApiService, Page, mensajeError } from '../shared/api.service';
@@ -26,12 +27,15 @@ const FORM_VACIO: VinoForm = {
 @Component({
   selector: 'app-vino-list',
   standalone: true,
-  imports: [CampoValidadoDirective, FichaModalComponent, FormsModule, CommonModule, SiAdminDirective],
+  imports: [CampoValidadoDirective, FichaModalComponent, FormsModule, CommonModule, RouterLink, SiAdminDirective],
   template: `
     <div class="card">
       <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px">
         <h2>Vinos</h2>
-        <button *siAdmin class="btn btn-primary" (click)="openForm()">+ Nuevo Vino</button>
+        <div class="cabecera-acciones">
+          <a class="btn btn-secondary" routerLink="/codigos" [queryParams]="{ tipo: 'vino' }">Imprimir códigos</a>
+          <button *siAdmin class="btn btn-primary" (click)="openForm()">+ Nuevo Vino</button>
+        </div>
       </div>
       @if (errorListado()) { <div class="alert alert-error" role="alert">{{ errorListado() }}</div> }
       <div class="table-responsive"><table>

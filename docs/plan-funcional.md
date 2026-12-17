@@ -1,0 +1,171 @@
+# Plan de implementación funcional — Bodega
+
+Siguiente etapa tras cerrar `docs/plan-integracion.md`: lo que la aplicación no cubre del trabajo diario de la bodega. Cada tarea indica problema, cambio en backend y frontend, y criterio de aceptación, con las convenciones de `CLAUDE.md` (módulos Spring Modulith, ids sueltos entre módulos, movimientos de stock en la misma transacción, scripts Flyway válidos en H2 y PostgreSQL, permisos del operario).
+
+Orden recomendado: **Fase 1 → 2 → 3 → 4 → 5**. Las fases 1 y 2 son el trabajo con el vino en la bodega y dan los datos que usa la trazabilidad (fase 5). La fase 6 queda pendiente de decidir.
+
+Migraciones: la última es `V5__usuarios.sql`; cada tarea de abajo que cambie el esquema lleva el siguiente número libre.
+
+---
+
+## Fase 0 — Decisiones previas
+
+Necesarias antes de la fase 1; condicionan el modelo de datos.
+
+1. **Unidades de los productos enológicos.** Hoy `producto_enologico.cantidad` es `integer` y `TipoStock.PRODUCTO_ENOLOGICO` cuenta unidades enteras. Los tratamientos se dosifican en g/hL o ml/hL, así que hay que elegir:
+   - **(recomendado)** stock en la unidad de dosificación con decimales: `cantidad numeric(12,3)` y un campo `unidad` (g, kg, ml, L, unidades) por ficha;
+   - o seguir contando envases y guardar en la ficha el contenido de cada envase (más complejo de descontar).
+2. **¿Solo barricas o también depósitos?** Si se trabaja con depósitos de acero o tinas, conviene que sean "recipientes" del mismo módulo que las barricas (un `tipoRecipiente`), no otra entidad. Afecta a los trasiegos y al coupage. Si solo hay barricas, no se toca.
+3. **Ventas y facturación** (fase 6): si se llevan en otra herramienta, la fase 6 se reduce a exportar.
+
+---
+
+## Fase 1 — Operaciones de bodega
+
+Módulo nuevo `operacion` (de orquestación, como `accion`): compone `BarricaService`, `VinoService`, `ProductoEnologicoService` y `MovimientoService`, y guarda cada operación en la tabla `operacion_bodega` (solo inserciones):
+
+```
+operacion_bodega(id, tipo, fecha, usuario, barrica_origen_id, barrica_destino_id, vino_id,
+                 litros, merma_litros, producto_enologico_id, cantidad_producto, dosis, observaciones, tarea_id)
+```
+
+Es el historial de lo que le pasa a cada barrica y a cada vino, y la base de la trazabilidad (5.1). `tipo`: `TRASIEGO`, `RELLENO`, `MERMA`, `COUPAGE`, `TRATAMIENTO`.
+
+### 1.1 Trasiego entre barricas
+
+- **Problema**: solo existen `llenar` y `vaciar` por separado. Al vaciar se pierde adónde fue el vino y no hay forma de pasarlo de una barrica a otra.
+- **Cambio (backend)**:
+  - `POST /api/operaciones/trasiego` con `{ barricaOrigenId, destinos: [{ barricaId, litros }], mermaLitros, observaciones }`.
+  - En una transacción: comprueba que litros + merma ≤ cantidad del origen; descuenta del origen (`decrementarCantidad`, motivo `TRASIEGO`); llena cada destino con el mismo vino (`llenar`, que ya rechaza un vino distinto); apunta la merma (motivo `MERMA`). Si el origen queda a 0, `vaciar`.
+  - `MotivoMovimiento`: `TRASIEGO`, `MERMA`. Referencia del movimiento: "Operación #id".
+  - `TipoTarea.TRASIEGO`, con su validación en `TareaRequestValidator` y su caso en `TareaServiceImpl.ejecutar`, para programarlo.
+  - Permiso de operario (trabajo diario) en `SecurityConfig`.
+- **Cambio (frontend)**: pantalla `/operaciones` (grupo "Día a día" en `GRUPOS_MENU`) con el formulario de trasiego: origen, destinos con litros y la capacidad libre a la vista. En el escáner, una barrica añade la acción "Trasegar".
+- **Aceptación**: trasiego de 225 L de A a B y C con 3 L de merma. A queda a 0 y sin vino; B y C con el vino de A; la suma de movimientos de cada barrica es su cantidad; un destino con otro vino da 409 y no cambia nada.
+
+### 1.2 Relleno y mermas por evaporación
+
+- **Problema**: el relleno periódico (rellenar las barricas que pierden por evaporación) y la merma solo pueden apuntarse como ajuste genérico.
+- **Cambio**:
+  - `POST /api/operaciones/relleno`: trasiego pequeño desde una barrica "de relleno" del mismo vino a varias barricas (motivo `RELLENO`).
+  - `POST /api/operaciones/merma` con `{ barricaId, litros, observaciones }` (motivo `MERMA`).
+  - Frontend: relleno rápido desde el escáner (escanear barrica → litros añadidos) para recorrer la nave.
+- **Aceptación**: el historial de una barrica distingue llenado, trasiego, relleno y merma; el informe de movimientos se puede filtrar por `MERMA`.
+
+### 1.3 Coupage (mezcla de vinos)
+
+- **Problema**: no se puede formar un vino a partir de varios. Un vino solo sale de un llenado.
+- **Cambio (backend)**:
+  - Tabla `vino_composicion(vino_id, vino_origen_id, litros)` en el módulo `vino`: de qué vinos se compone un vino de coupage.
+  - `POST /api/operaciones/coupage` con `{ vinoDestino: { id } o { nombre, tipoVinoId… }, origenes: [{ barricaId, litros }], destinos: [{ barricaId, litros }] }`. Crea el vino si es nuevo, descuenta de cada origen, llena los destinos y guarda la composición. Comprueba que la suma de orígenes = suma de destinos + merma.
+  - El coste del vino de coupage es la media ponderada de los costes de origen (encaja con el escandallo, 6.3).
+- **Cambio (frontend)**: asistente de coupage con porcentajes calculados en vivo.
+- **Aceptación**: coupage de 60 % vino A + 40 % vino B en una barrica vacía; el vino nuevo muestra su composición; el destino ocupado por otro vino da 409.
+
+### 1.4 Tratamientos con productos enológicos
+
+- **Problema**: los productos tienen stock y caducidad, pero solo bajan con ajustes manuales; no queda qué se añadió a cada barrica.
+- **Cambio (backend)**:
+  - Según la decisión 0.1: migración con `producto_enologico.cantidad` y `umbral_warning` a `numeric(12,3)` y columna `unidad`; `ProductoEnologicoRequest/Response` con `BigDecimal`; `TipoStock.PRODUCTO_ENOLOGICO` deja de ser de unidades enteras.
+  - `POST /api/operaciones/tratamiento` con `{ barricaIds, productoEnologicoId, dosis (por hL), observaciones }`. Calcula la cantidad por barrica (litros / 100 × dosis), descuenta el total del producto (motivo `TRATAMIENTO`, 409 si no hay stock o está caducado) y apunta una operación por barrica.
+  - `UsoEntidad` de `operacion` que cuente productos y barricas usados, para que su borrado dé 409.
+- **Cambio (frontend)**: formulario de tratamiento (multiselección de barricas, dosis y total calculado); en `shared/stock.ts` el producto enológico pasa a decimales con su unidad.
+- **Aceptación**: tratar 3 barricas de 225 L con 5 g/hL descuenta 33,75 g; un producto caducado da 409; la ficha de la barrica lista el tratamiento.
+
+---
+
+## Fase 2 — Análisis
+
+### 2.1 Registro de análisis
+
+- **Problema**: la tarea `QUIMICOS_CONTROLES` solo escribe en el log (`TareaServiceImpl.ejecutarQuimicos`); no se guarda ningún resultado.
+- **Cambio (backend)**: módulo nuevo `analisis`:
+  - Entidad `Analisis(id, barricaId, vinoId, fecha, origen INTERNO|LABORATORIO, laboratorio, tareaId, observaciones)` con los parámetros como columnas nullable: pH, acidez total (g/L tartárico), acidez volátil (g/L acético), SO₂ libre y total (mg/L), grado (% vol), densidad, temperatura, azúcares reductores, ácido málico.
+  - `vinoId` se copia del vino que tiene la barrica al analizar (la barrica cambia de vino con el tiempo).
+  - CRUD en `/api/analisis`, listado paginado con filtros `barricaId`, `vinoId`, `desde`, `hasta` (Specification). Alta por el operario.
+  - Con `tareaId`: la tarea `QUIMICOS_CONTROLES` pendiente pasa a `COMPLETADA` (método nuevo en `TareaService`). El planificador deja de completar estas tareas por su cuenta: se quedan pendientes, y vencidas en el panel, hasta que se registra el resultado.
+- **Cambio (frontend)**: pantalla `/analisis` con alta y listado; en la ficha de barrica y de vino, histórico con gráfica de cada parámetro; en tareas, "Registrar resultado" en las de controles.
+- **Aceptación**: registrar un análisis desde una tarea la completa; el histórico de una barrica muestra la evolución de la acidez volátil.
+
+### 2.2 Rangos y alertas
+
+- **Cambio**:
+  - Tabla `rango_analisis(tipo_vino_id nullable, parametro, minimo, maximo)`, editable por el administrador (rango general si `tipo_vino_id` es nulo).
+  - `PanelResponse.analisisFueraDeRango`: último análisis de cada barrica con algún parámetro fuera de rango.
+  - En el formulario, el valor fuera de rango se marca al escribirlo.
+- **Aceptación**: una acidez volátil de 0,9 g/L con máximo 0,8 aparece en el panel; corregirla con un análisis nuevo la quita.
+
+---
+
+## Fase 3 — Etiquetas con código
+
+### 3.1 Impresión de códigos de barras y QR
+
+- **Problema**: la app gira alrededor del escáner, pero no imprime códigos; los `BOT-000123` generados no se pueden pegar en nada.
+- **Cambio**:
+  - Frontend: página `/etiquetas-codigo` que recibe una selección (desde los listados: "Imprimir códigos") y genera una hoja A4 de pegatinas con el código (Code 128 o QR) y el nombre, con `@media print` y tamaños de etiqueta configurables. El código se pinta en SVG en el navegador (librería pequeña con import dinámico, como `html5-qrcode`).
+  - Botón "Generar código" en las fichas sin código: el backend lo asigna con un prefijo por tipo (`BAR-`, `LOT-`…) igual que `CodigoBarrasService.codigoBotella`.
+- **Aceptación**: imprimir los códigos de 10 barricas en una hoja; cada pegatina, escaneada con el móvil, abre su ficha.
+- **Hecho (2026-12-17)**: pantalla `/codigos` (menú Control y "Imprimir códigos" en los 9 listados con código) con hojas A4 de 24, 40 o 14 pegatinas y copias por ficha; Code 128 con `jsbarcode`. `POST /api/escaneo/etiquetas` (también el operario) asigna `PREFIJO-000id` a las fichas sin código, sin botón aparte en la ficha. Pendiente: QR (no hace falta para el escáner) y comprobar la impresión en papel con una hoja de pegatinas real.
+
+---
+
+## Fase 4 — Planificación
+
+### 4.1 Tareas recurrentes
+
+- **Problema**: rellenos, controles y limpiezas son periódicos y cada tarea se crea a mano.
+- **Cambio (backend)**:
+  - Tabla `tarea_recurrente(id, plantilla de TareaRequest, cada_n, unidad DIAS|SEMANAS|MESES, desde, hasta, activa)`.
+  - El `TareaScheduler` genera la siguiente `TareaProgramada` de cada regla cuando la anterior se completa o vence (como mucho una pendiente por regla, para no llenar la cola). `tarea_programada.recurrente_id` enlaza las generadas.
+- **Cambio (frontend)**: "Repetir" en el formulario de tarea; listado de reglas con activar y desactivar.
+- **Aceptación**: una regla semanal de controles genera la tarea de la semana siguiente al registrar el análisis de esta.
+
+### 4.2 Calendario
+
+- Vista mensual y semanal en `/tareas` (alternativa al listado) con las tareas por día y color por estado. Solo frontend, sobre `GET /api/tareas?desde=&hasta=`.
+
+### 4.3 Crianza
+
+- `Vino.mesesCrianza` (objetivo) y aviso en el panel cuando las barricas del vino lo alcanzan (desde `fechaLlenado`).
+- `Barrica`: roble, tostado, año de la barrica y número de usos (cada llenado tras un vaciado suma uno), y ubicación en la nave (zona, fila, altura) para encontrarla.
+
+---
+
+## Fase 5 — Trazabilidad
+
+### 5.1 Historial de barrica y de vino
+
+- `GET /api/trazabilidad/barrica/{id}` y `/vino/{id}`: línea de tiempo con llenados, trasiegos, rellenos, mermas, tratamientos, análisis y embotellados (de `operacion_bodega`, `analisis` y `movimiento_stock`). Módulo de orquestación `trazabilidad`, como `panel`.
+- Frontend: pestaña "Historial" en la ficha de barrica y de vino.
+
+### 5.2 Ficha de trazabilidad de una botella
+
+- Escanear una botella muestra: lote y viñedo, vino y su composición (coupage), barricas por las que pasó, tratamientos y análisis, fecha de embotellado. Para reclamaciones o una retirada de lote.
+- Requiere guardar en `Botella` la barrica de la que salió (hoy el embotellado la recibe pero no la guarda) y la operación de embotellado.
+- **Aceptación**: desde una botella se llega a todos los tratamientos aplicados a su vino.
+
+---
+
+## Fase 6 — Comercial y costes (a decidir, ver 0.3)
+
+- **6.1 Clientes**: ficha de cliente (particular, restaurante, distribuidor) y venta con cliente y varias líneas.
+- **6.2 Documentos**: albarán o factura en PDF, IVA y devoluciones.
+- **6.3 Proveedores y escandallo**: ficha de proveedor y coste unitario en cada entrada de mercancía; coste por botella (vino + corcho + cánula + etiquetas) y margen de cada venta; stock valorado.
+- **6.4 Exportación**: CSV o Excel de existencias, movimientos y ventas; si la bodega tiene que presentar declaraciones de existencias y producción, exportación en el formato oficial (confirmar antes qué obligaciones hay).
+
+---
+
+## Resumen de prioridades
+
+| Fase | Contenido | Valor | Esfuerzo |
+|---|---|---|---|
+| 0 | Decisiones de modelo | Bloquea la 1 | Bajo |
+| 1 | Trasiego, relleno, merma, coupage, tratamientos | Alto | Alto |
+| 2 | Análisis con rangos y alertas | Alto | Medio |
+| 3 | Impresión de códigos | Alto | Bajo |
+| 4 | Recurrencia, calendario, crianza | Medio | Medio |
+| 5 | Trazabilidad | Medio | Medio (bajo tras 1 y 2) |
+| 6 | Clientes, facturas, costes | Según 0.3 | Alto |
+
+La fase 3 es independiente de las demás y puede ir en paralelo o primero si se quiere un resultado rápido.

@@ -32,7 +32,10 @@ const FORM_VACIO: BarricaForm = {
     <div class="card">
       <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px">
         <h2>Barricas</h2>
-        <button *siAdmin class="btn btn-primary" (click)="openForm()">+ Nueva Barrica</button>
+        <div class="cabecera-acciones">
+          <a class="btn btn-secondary" routerLink="/codigos" [queryParams]="{ tipo: 'barrica' }">Imprimir códigos</a>
+          <button *siAdmin class="btn btn-primary" (click)="openForm()">+ Nueva Barrica</button>
+        </div>
       </div>
 
       @if (errorListado()) { <div class="alert alert-error" role="alert">{{ errorListado() }}</div> }
