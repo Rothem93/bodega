@@ -91,7 +91,11 @@ function ahoraLocal(): string {
               <td>{{ t.fechaEjecucion ? (t.fechaEjecucion | date:'dd/MM/yyyy HH:mm') : '-' }}</td>
               <td style="white-space:nowrap">
                 @if (t.estado === 'PENDIENTE') {
-                  <button class="btn btn-success btn-sm" (click)="ejecutar(t)" [disabled]="ocupada() === t.id">Ejecutar ahora</button>
+                  @if (t.tipo === 'QUIMICOS_CONTROLES') {
+                    <a class="btn btn-success btn-sm" routerLink="/analisis" [queryParams]="{ nueva: 1, barricaId: t.barricaId, tareaId: t.id }" style="text-decoration:none">Registrar resultado</a>
+                  } @else {
+                    <button class="btn btn-success btn-sm" (click)="ejecutar(t)" [disabled]="ocupada() === t.id">Ejecutar ahora</button>
+                  }
                   <button class="btn btn-danger btn-sm" (click)="cancelar(t)" [disabled]="ocupada() === t.id" style="margin-left:4px">Cancelar</button>
                 }
               </td>

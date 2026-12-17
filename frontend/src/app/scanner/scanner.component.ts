@@ -63,6 +63,7 @@ declare const Html5Qrcode: any;
                   <a class="btn btn-secondary btn-sm" routerLink="/operaciones" [queryParams]="{ origen: resultado()!.id }">Trasegar</a>
                   <a class="btn btn-secondary btn-sm" routerLink="/operaciones" [queryParams]="{ accion: 'relleno', destino: resultado()!.id }">Rellenar</a>
                   <a class="btn btn-secondary btn-sm" routerLink="/operaciones" [queryParams]="{ accion: 'merma', origen: resultado()!.id }">Merma</a>
+                  <a class="btn btn-secondary btn-sm" routerLink="/analisis" [queryParams]="{ nueva: 1, barricaId: resultado()!.id }">Análisis</a>
                 }
                 @case ('vino') { <button class="btn btn-success btn-sm" (click)="embotellar()">Embotellar</button> }
               }

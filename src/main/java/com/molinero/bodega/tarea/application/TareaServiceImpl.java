@@ -123,6 +123,26 @@ public class TareaServiceImpl implements TareaService {
     }
 
     @Override
+    @Transactional
+    public TareaResponse completarControl(Long id, Long barricaId, String referencia) {
+        var tarea = entity(id);
+        if (tarea.getTipo() != TipoTarea.QUIMICOS_CONTROLES) {
+            throw new IllegalStateException("La tarea #%d no es de químicos/controles".formatted(id));
+        }
+        if (tarea.getEstado() != EstadoTarea.PENDIENTE) {
+            throw new IllegalStateException(
+                    "Solo se completan tareas pendientes (estado actual: %s)".formatted(tarea.getEstado()));
+        }
+        if (!tarea.getBarricaId().equals(barricaId)) {
+            throw new IllegalStateException("La tarea #%d es de otro recipiente".formatted(id));
+        }
+        tarea.setEstado(EstadoTarea.COMPLETADA);
+        tarea.setFechaEjecucion(LocalDateTime.now());
+        log.info("Tarea {} completada con {}", id, referencia);
+        return TareaResponse.from(tareaRepository.save(tarea));
+    }
+
+    @Override
     public List<TareaResponse> findPendientesParaEjecutar() {
         return tareaRepository.findPendientesParaEjecutar(LocalDateTime.now()).stream()
                 .map(TareaResponse::from).toList();

@@ -110,6 +110,7 @@ En el resto de la fase 1, "barrica" quiere decir cualquier recipiente.
   - Con `tareaId`: la tarea `QUIMICOS_CONTROLES` pendiente pasa a `COMPLETADA` (método nuevo en `TareaService`). El planificador deja de completar estas tareas por su cuenta: se quedan pendientes, y vencidas en el panel, hasta que se registra el resultado.
 - **Cambio (frontend)**: pantalla `/analisis` con alta y listado; en la ficha de barrica y de vino, histórico con gráfica de cada parámetro; en tareas, "Registrar resultado" en las de controles.
 - **Aceptación**: registrar un análisis desde una tarea la completa; el histórico de una barrica muestra la evolución de la acidez volátil.
+- **Hecho (2026-12-17)**: migración V10 (`analisis`, valores en `analisis_valor` como mapa parámetro → valor en lugar de una columna por parámetro, y `rango_analisis`). `AnalisisService` con filtros, alta del operario (`POST /api/analisis`), edición y borrado del administrador. Con `tareaId` completa la tarea por `TareaService.completarControl` (409 si no es de controles, no está pendiente o es de otro recipiente) y el planificador ya no ejecuta las de controles. Frontend: pantalla `/analisis` (menú Bodega) con filtro por recipiente, evolución de cada parámetro (gráfica SVG con la banda del rango) y alta; "Registrar resultado" en las tareas de controles, "Análisis" en el escáner y enlace desde la ficha del recipiente.
 
 ### 2.2 Rangos y alertas
 
@@ -118,6 +119,7 @@ En el resto de la fase 1, "barrica" quiere decir cualquier recipiente.
   - `PanelResponse.analisisFueraDeRango`: último análisis de cada barrica con algún parámetro fuera de rango.
   - En el formulario, el valor fuera de rango se marca al escribirlo.
 - **Aceptación**: una acidez volátil de 0,9 g/L con máximo 0,8 aparece en el panel; corregirla con un análisis nuevo la quita.
+- **Hecho (2026-12-17)**: rangos generales de partida en V10 (pH 3,1–3,9; acidez volátil ≤ 0,8; SO₂ libre 15–45; SO₂ total ≤ 150), editables por el administrador en `/analisis`. El fuera de rango se calcula al leer, con los rangos vigentes; el panel solo avisa si el recipiente sigue teniendo el vino analizado. Un tipo de vino con rangos propios no se borra del catálogo (`UsoCatalogoAnalisis`). Migración V10 probada en PostgreSQL 17.
 
 ---
 
@@ -186,10 +188,10 @@ En el resto de la fase 1, "barrica" quiere decir cualquier recipiente.
 |---|---|---|---|
 | 0 | Decisiones de modelo | **Hecha** (0.3 sin decidir) | — |
 | 1 | Recipientes, trasiego, relleno, merma, coupage, tratamientos | **Hecha** | — |
-| 2 | Análisis con rangos y alertas | Alto | Medio |
+| 2 | Análisis con rangos y alertas | **Hecha** | — |
 | 3 | Impresión de códigos | **Hecha** | — |
 | 4 | Recurrencia, calendario, crianza | Medio | Medio |
 | 5 | Trazabilidad | Medio | Medio (bajo tras 1 y 2) |
 | 6 | Clientes, facturas, costes (6.4 exportar, en cualquier caso) | Según 0.3 | Alto |
 
-Fase 1 hecha. Siguiente: fase 2 (análisis) o fase 4 (tareas recurrentes).
+Fases 1 y 2 hechas. Siguiente: fase 4 (tareas recurrentes, calendario y crianza) o fase 5 (trazabilidad).

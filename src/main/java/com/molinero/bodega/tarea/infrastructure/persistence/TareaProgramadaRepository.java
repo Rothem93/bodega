@@ -14,7 +14,9 @@ import java.util.List;
 public interface TareaProgramadaRepository extends JpaRepository<TareaProgramada, Long>,
         JpaSpecificationExecutor<TareaProgramada> {
 
-    @Query("SELECT t FROM TareaProgramada t WHERE t.estado = 'PENDIENTE' AND t.fechaProgramada <= :ahora ORDER BY t.fechaProgramada ASC")
+    /** Las de químicos/controles no: se completan al registrar su análisis (o a mano). */
+    @Query("SELECT t FROM TareaProgramada t WHERE t.estado = 'PENDIENTE' AND t.fechaProgramada <= :ahora"
+            + " AND t.tipo <> com.molinero.bodega.tarea.TipoTarea.QUIMICOS_CONTROLES ORDER BY t.fechaProgramada ASC")
     List<TareaProgramada> findPendientesParaEjecutar(LocalDateTime ahora);
 
     List<TareaProgramada> findByEstado(EstadoTarea estado);

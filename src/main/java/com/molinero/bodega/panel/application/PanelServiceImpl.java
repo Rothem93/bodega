@@ -12,6 +12,7 @@ import com.molinero.bodega.panel.StockBajo;
 import com.molinero.bodega.producto_enologico.ProductoEnologicoService;
 import com.molinero.bodega.tarea.EstadoTarea;
 import com.molinero.bodega.tarea.TareaService;
+import com.molinero.bodega.analisis.AnalisisService;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -35,11 +36,13 @@ class PanelServiceImpl implements PanelService {
     private final ProductoEnologicoService productos;
     private final MaterialAuxiliarService materiales;
     private final TareaService tareas;
+    private final AnalisisService analisis;
     private final int diasCaducidad;
     private final int maxTareasError;
 
     PanelServiceImpl(BarricaService barricas, CorchoService corchos, CanulaService canulas, EtiquetaService etiquetas,
                      ProductoEnologicoService productos, MaterialAuxiliarService materiales, TareaService tareas,
+                     AnalisisService analisis,
                      @Value("${bodega.panel.dias-caducidad:30}") int diasCaducidad,
                      @Value("${bodega.panel.max-tareas-error:20}") int maxTareasError) {
         this.barricas = barricas;
@@ -49,6 +52,7 @@ class PanelServiceImpl implements PanelService {
         this.productos = productos;
         this.materiales = materiales;
         this.tareas = tareas;
+        this.analisis = analisis;
         this.diasCaducidad = diasCaducidad;
         this.maxTareasError = maxTareasError;
     }
@@ -62,7 +66,7 @@ class PanelServiceImpl implements PanelService {
                 Pageable.unpaged(Sort.by("fechaProgramada"))).getContent();
         return new PanelResponse(hoy, barricas.findBajoUmbral(), stockBajo(),
                 productos.findCaducados(), productos.findProximosACaducar(diasCaducidad),
-                conError.getContent(), conError.getTotalElements(), pendientes);
+                conError.getContent(), conError.getTotalElements(), pendientes, analisis.ultimosFueraDeRango());
     }
 
     /** Materiales en su umbral o por debajo; primero los que tienen menos margen. */

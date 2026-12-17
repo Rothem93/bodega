@@ -155,6 +155,9 @@ interface OperacionFicha {
               <input id="barrica-umbralWarning" type="number" min="0" step="any" [(ngModel)]="form.umbralWarning" name="umbralWarning">
             </div>
           </div>
+          @if (editing()) {
+            <p style="margin:12px 0 0; font-size:13px"><a routerLink="/analisis" [queryParams]="{ barricaId: editId }" (click)="closeForm()">Ver análisis y evolución de este recipiente</a></p>
+          }
           @if (operaciones().length) {
             <section aria-labelledby="barrica-operaciones-titulo" style="margin-top:12px">
               <h4 id="barrica-operaciones-titulo" style="margin:0 0 6px; font-size:14px">Últimas operaciones

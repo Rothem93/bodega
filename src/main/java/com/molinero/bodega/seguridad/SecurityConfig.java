@@ -66,11 +66,11 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/api/**").authenticated()
                         // Trabajo diario del operario (Rol.OPERARIO): embotellar, vender, entradas y ajustes de
                         // stock, crear, ejecutar o cancelar tareas, imprimir etiquetas de código (que asigna
-                        // códigos) y operaciones de bodega (trasiego).
+                        // códigos), operaciones de bodega y registrar análisis.
                         .requestMatchers(HttpMethod.POST, "/api/acciones/embotellar", "/api/ventas",
                                 "/api/movimientos/entrada", "/api/movimientos/ajuste",
                                 "/api/tareas", "/api/tareas/*/ejecutar", "/api/tareas/*/cancelar",
-                                "/api/escaneo/etiquetas", "/api/operaciones/**")
+                                "/api/escaneo/etiquetas", "/api/operaciones/**", "/api/analisis")
                         .hasAnyRole("ADMIN", "OPERARIO")
                         // Todo lo demás que cambia datos (fichas, catálogo, borrados), solo el administrador.
                         .requestMatchers("/api/**").hasRole("ADMIN")

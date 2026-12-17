@@ -29,6 +29,7 @@ export const GRUPOS_MENU: GrupoMenu[] = [
       { ruta: '/vinos', texto: 'Vinos' },
       { ruta: '/lotes', texto: 'Lotes' },
       { ruta: '/barricas', texto: 'Recipientes' },
+      { ruta: '/analisis', texto: 'Análisis' },
       { ruta: '/botellas', texto: 'Botellas' }
     ]
   },

@@ -5,6 +5,7 @@ import { Router, RouterLink } from '@angular/router';
 import { ApiService, mensajeError } from '../shared/api.service';
 import { NOMBRE_POR_TIPO, RUTA_POR_TIPO } from '../shared/rutas';
 import { CampoValidadoDirective } from '../shared/campo-validado.directive';
+import { Analisis, PARAMETROS } from '../analisis/analisis.component';
 
 interface Barrica { id: number; nombre: string; cantidad: number; capacidad: number; umbralWarning: number; }
 interface StockBajo { tipo: string; id: number; nombre: string; cantidad: number; umbralWarning: number; unidad: string; }
@@ -22,6 +23,8 @@ interface Panel {
   tareasConError: Tarea[];
   totalTareasConError: number;
   tareasPendientesHoy: Tarea[];
+  /** Puede faltar con un backend anterior a los análisis. */
+  analisisFueraDeRango?: Analisis[];
 }
 
 const NOMBRE_TAREA: Record<string, string> = {
@@ -87,6 +90,19 @@ const NOMBRE_TAREA: Record<string, string> = {
           </ul>
         }
 
+        @if (p.analisisFueraDeRango?.length) {
+          <h3 class="seccion">Análisis fuera de rango ({{ p.analisisFueraDeRango!.length }}) <a routerLink="/analisis">Ver análisis</a></h3>
+          <ul class="alertas">
+            @for (a of p.analisisFueraDeRango!; track a.id) {
+              <li class="grave">
+                <a routerLink="/analisis" [queryParams]="{ barricaId: a.barricaId }"><strong>{{ nombreRecipiente(a.barricaId) }}</strong></a>
+                · {{ a.fecha | date:'dd/MM/yyyy' }}
+                <div class="detalle">{{ textoFuera(a) }}</div>
+              </li>
+            }
+          </ul>
+        }
+
         @if (p.barricasBajoUmbral.length) {
           <h3 class="seccion">Recipientes bajo umbral ({{ p.barricasBajoUmbral.length }}) <a routerLink="/barricas">Ver recipientes</a></h3>
           <ul class="alertas">
@@ -138,6 +154,7 @@ const NOMBRE_TAREA: Record<string, string> = {
 })
 export class PanelComponent implements OnInit {
   panel = signal<Panel | null>(null);
+  private readonly recipientes = signal<{ id: number; nombre: string }[]>([]);
   error = signal<string | null>(null);
   codigo = '';
 
@@ -145,7 +162,8 @@ export class PanelComponent implements OnInit {
     const p = this.panel();
     if (!p) return 0;
     return p.tareasConError.length + p.tareasPendientesHoy.length + p.barricasBajoUmbral.length
-      + p.stockBajo.length + p.productosCaducados.length + p.productosPorCaducar.length;
+      + p.stockBajo.length + p.productosCaducados.length + p.productosPorCaducar.length
+      + (p.analisisFueraDeRango?.length ?? 0);
   });
 
   constructor(private api: ApiService, private router: Router) {}
@@ -155,7 +173,13 @@ export class PanelComponent implements OnInit {
   cargar() {
     this.error.set(null);
     this.api.get<Panel>('panel').subscribe({
-      next: p => this.panel.set(p),
+      next: p => {
+        this.panel.set(p);
+        // Los análisis solo traen el id del recipiente: el nombre se lee aparte, y solo si hace falta.
+        if (p.analisisFueraDeRango?.length) {
+          this.api.getPage<{ id: number; nombre: string }>('barricas', 0, 500).subscribe(r => this.recipientes.set(r.content));
+        }
+      },
       error: err => this.error.set(mensajeError(err, 'No se pudieron cargar las alertas'))
     });
   }
@@ -171,4 +195,14 @@ export class PanelComponent implements OnInit {
   nombreTarea(tipo: string): string { return NOMBRE_TAREA[tipo] ?? tipo; }
   nombreTipo(tipo: string): string { return NOMBRE_POR_TIPO[tipo] ?? tipo; }
   ruta(tipo: string): string { return RUTA_POR_TIPO[tipo] ?? '/'; }
+
+  nombreRecipiente(id: number): string { return this.recipientes().find(r => r.id === id)?.nombre ?? `Recipiente #${id}`; }
+
+  textoFuera(a: Analisis): string {
+    return a.fueraDeRango.map(f => {
+      const p = PARAMETROS.find(x => x.valor === f.parametro);
+      const limite = f.maximo != null && f.valor > f.maximo ? `máx. ${f.maximo}` : `mín. ${f.minimo}`;
+      return `${p?.nombre ?? f.parametro} ${f.valor}${p?.unidad ? ' ' + p.unidad : ''} (${limite})`;
+    }).join(' · ');
+  }
 }
