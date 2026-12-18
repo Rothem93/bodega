@@ -1,10 +1,12 @@
-import { Component, OnInit, computed, signal } from '@angular/core';
+import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { CommonModule } from '@angular/common';
 import { Router, RouterLink } from '@angular/router';
 import { ApiService, mensajeError } from '../shared/api.service';
 import { NOMBRE_POR_TIPO, RUTA_POR_TIPO } from '../shared/rutas';
 import { CampoValidadoDirective } from '../shared/campo-validado.directive';
+import { GuiaService } from '../shared/guia/guia.service';
+import { RECORRIDO_GENERAL } from '../shared/guia/recorridos';
 import { Analisis, PARAMETROS } from '../analisis/analisis.component';
 
 interface Barrica { id: number; nombre: string; cantidad: number; capacidad: number; umbralWarning: number; }
@@ -44,15 +46,26 @@ const NOMBRE_TAREA: Record<string, string> = {
   template: `
     <!-- El escáner sigue siendo la entrada principal: queda arriba y con el código manual a mano. -->
     <div class="card" style="display:flex; gap:12px; align-items:center; flex-wrap:wrap; border-left:4px solid #6b2fa0">
-      <a class="btn btn-primary" routerLink="/scanner" style="text-decoration:none; font-size:16px; padding:12px 20px">📷 Escanear</a>
-      <form ngNativeValidate role="search" aria-label="Buscar por código de barras" (ngSubmit)="buscar()" style="display:flex; gap:8px; flex:1; min-width:240px">
+      <a class="btn btn-primary" routerLink="/scanner" data-guia="panel-escanear" style="text-decoration:none; font-size:16px; padding:12px 20px">📷 Escanear</a>
+      <form ngNativeValidate role="search" data-guia="panel-codigo" aria-label="Buscar por código de barras" (ngSubmit)="buscar()" style="display:flex; gap:8px; flex:1; min-width:240px">
         <input [(ngModel)]="codigo" name="codigo" aria-label="Código de barras" placeholder="…o escribe un código de barras"
                autocomplete="off" autocapitalize="none" spellcheck="false" enterkeyhint="search">
         <button type="submit" class="btn btn-secondary" [disabled]="!codigo.trim()">Buscar</button>
       </form>
     </div>
 
-    <div class="card">
+    @if (ofrecerGuia()) {
+      <section class="card bienvenida" aria-labelledby="panel-bienvenida">
+        <h2 id="panel-bienvenida">¿Primera vez por aquí?</h2>
+        <p>Te enseñamos en un minuto dónde está cada cosa. Luego puedes volver a verlo con el botón "Guía" de cualquier pantalla.</p>
+        <div style="display:flex; gap:8px; flex-wrap:wrap">
+          <button type="button" class="btn btn-primary" (click)="empezarGuia()">Empezar el recorrido</button>
+          <button type="button" class="btn btn-secondary" (click)="descartarGuia()">Ahora no</button>
+        </div>
+      </section>
+    }
+
+    <div class="card" data-guia="panel-alertas">
       <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px">
         <h2>Alertas</h2>
         <button class="btn btn-secondary btn-sm" (click)="cargar()">Actualizar</button>
@@ -184,7 +197,20 @@ export class PanelComponent implements OnInit {
       + (p.analisisFueraDeRango?.length ?? 0) + (p.crianzaCumplida?.length ?? 0);
   });
 
+  private readonly guia = inject(GuiaService);
+  readonly ofrecerGuia = signal(this.guia.pendiente());
+
   constructor(private api: ApiService, private router: Router) {}
+
+  empezarGuia() {
+    this.ofrecerGuia.set(false);
+    this.guia.iniciar(RECORRIDO_GENERAL);
+  }
+
+  descartarGuia() {
+    this.ofrecerGuia.set(false);
+    this.guia.descartar();
+  }
 
   ngOnInit() { this.cargar(); }
 

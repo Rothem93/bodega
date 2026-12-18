@@ -1,3 +1,6 @@
+/* Estilos base de los recorridos guiados; se personalizan al final (.guia-popover). */
+@import 'driver.js/dist/driver.css';
+
 * {
   margin: 0;
   padding: 0;
@@ -242,3 +245,17 @@ dialog.confirmacion { width: min(90vw, 420px); }
   .contenido { margin: 0 !important; padding: 0 !important; min-height: 0 !important; }
   .container { padding: 0 !important; max-width: none !important; }
 }
+
+/* Recorridos guiados (driver.js, GuiaService): colores de la aplicación y texto legible al ampliar. */
+.driver-popover.guia-popover { max-width: min(360px, calc(100vw - 24px)); border-radius: 10px; padding: 18px; font-family: inherit; color: #222; }
+.guia-popover .driver-popover-title { font-size: 17px; font-weight: 700; color: #6b2fa0; }
+.guia-popover .driver-popover-description { font-size: 15px; line-height: 1.45; color: #333; }
+.guia-popover .driver-popover-progress-text { font-size: 13px; color: #666; }
+.guia-popover .driver-popover-footer button {
+  font: inherit; font-size: 14px; text-shadow: none; padding: 6px 12px; border-radius: 6px;
+  border: 1px solid #6b2fa0; background: white; color: #6b2fa0;
+}
+.guia-popover .driver-popover-footer .driver-popover-next-btn { background: #6b2fa0; color: white; }
+.guia-popover .driver-popover-close-btn { color: #555; width: 32px; height: 32px; }
+.guia-popover button:focus-visible { outline: 2px solid #6b2fa0; outline-offset: 2px; }
+.bienvenida { border-left: 4px solid #6b2fa0; }

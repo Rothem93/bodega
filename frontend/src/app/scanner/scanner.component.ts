@@ -20,7 +20,7 @@ declare const Html5Qrcode: any;
 
       <div class="actions">
         @if (!scanning()) {
-          <button class="btn btn-primary" (click)="startScanner()">Abrir Cámara</button>
+          <button class="btn btn-primary" data-guia="scanner-camara" (click)="startScanner()">Abrir Cámara</button>
         } @else {
           <button class="btn btn-danger" (click)="stopScanner()">Cerrar Cámara</button>
         }
@@ -33,7 +33,7 @@ declare const Html5Qrcode: any;
       }
 
       <!-- Formulario con botón de envío: Enter envía, también con teclados IME y lectores que mandan Enter. -->
-      <form ngNativeValidate role="search" aria-label="Buscar por código manual" class="form-group" style="margin-top: 16px"
+      <form ngNativeValidate role="search" aria-label="Buscar por código manual" class="form-group" data-guia="scanner-manual" style="margin-top: 16px"
             (ngSubmit)="buscar(manualCode)">
         <label for="scanner-manualCode">Código manual</label>
         <div style="display: flex; gap: 8px">

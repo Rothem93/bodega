@@ -5,6 +5,7 @@ import { filter, map } from 'rxjs';
 import { AuthService } from '../auth/auth.service';
 import { GRUPOS_MENU, gruposVisibles, tituloDeRuta } from './menu';
 import { ModalDirective } from '../shared/modal.directive';
+import { GuiaService } from '../shared/guia/guia.service';
 
 @Component({
   selector: 'app-layout',
@@ -14,7 +15,7 @@ import { ModalDirective } from '../shared/modal.directive';
     <!-- Escritorio: barra lateral con las secciones agrupadas -->
     <aside class="sidebar" aria-label="Menú principal">
       <a routerLink="/panel" class="marca">Bodega</a>
-      <nav class="sidebar-grupos">
+      <nav class="sidebar-grupos" data-guia="menu-lateral">
         @for (grupo of grupos(); track grupo.titulo) {
           <div class="grupo">
             <div class="grupo-titulo">{{ grupo.titulo }}</div>
@@ -24,8 +25,11 @@ import { ModalDirective } from '../shared/modal.directive';
           </div>
         }
       </nav>
+      <button type="button" class="boton-guia" data-guia="boton-guia-lateral" (click)="guia.iniciar()">
+        <span class="icono-guia" aria-hidden="true">?</span> Guía de esta pantalla
+      </button>
       <div class="sidebar-pie">
-        <a routerLink="/cuenta" routerLinkActive="activo" class="cuenta" [title]="tituloCuenta()">
+        <a routerLink="/cuenta" routerLinkActive="activo" class="cuenta" [title]="tituloCuenta()" data-guia="cuenta-lateral">
           <span class="avatar">{{ inicial() }}</span>
           <span class="cuenta-texto">
             <span class="cuenta-nombre">{{ auth.usuario()?.username ?? 'Mi cuenta' }}</span>
@@ -39,7 +43,11 @@ import { ModalDirective } from '../shared/modal.directive';
     <!-- Móvil: barra superior con el título de la pantalla -->
     <header class="topbar">
       <span class="topbar-titulo">{{ titulo() }}</span>
-      <a routerLink="/cuenta" class="avatar" [title]="tituloCuenta()" aria-label="Mi cuenta">{{ inicial() }}</a>
+      <div class="topbar-acciones">
+        <button type="button" class="guia-movil" data-guia="boton-guia-movil" (click)="guia.iniciar()"
+                aria-label="Guía de esta pantalla" title="Guía de esta pantalla">?</button>
+        <a routerLink="/cuenta" class="avatar" [title]="tituloCuenta()" aria-label="Mi cuenta" data-guia="cuenta-movil">{{ inicial() }}</a>
+      </div>
     </header>
 
     <main class="contenido">
@@ -49,7 +57,7 @@ import { ModalDirective } from '../shared/modal.directive';
     </main>
 
     <!-- Móvil: accesos principales al alcance del pulgar -->
-    <nav class="tabbar" aria-label="Accesos principales">
+    <nav class="tabbar" aria-label="Accesos principales" data-guia="tabbar">
       <a routerLink="/panel" routerLinkActive="activo" ariaCurrentWhenActive="page" (click)="cerrarMas()">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/></svg>
         <span>Inicio</span>
@@ -58,7 +66,7 @@ import { ModalDirective } from '../shared/modal.directive';
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5h11M9 12h11M9 19h11M4 5l1 1 2-2M4 12l1 1 2-2M4 19l1 1 2-2"/></svg>
         <span>Tareas</span>
       </a>
-      <a routerLink="/scanner" routerLinkActive="activo" ariaCurrentWhenActive="page" class="escanear" (click)="cerrarMas()">
+      <a routerLink="/scanner" routerLinkActive="activo" ariaCurrentWhenActive="page" class="escanear" data-guia="tab-escanear" (click)="cerrarMas()">
         <span class="escanear-boton">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M7 12h10"/></svg>
         </span>
@@ -69,7 +77,7 @@ import { ModalDirective } from '../shared/modal.directive';
         <span>Ventas</span>
       </a>
       <button type="button" [class.activo]="masAbierto()" (click)="masAbierto.set(!masAbierto())"
-              [attr.aria-expanded]="masAbierto()" aria-controls="panel-mas">
+              [attr.aria-expanded]="masAbierto()" aria-controls="panel-mas" data-guia="tab-mas">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
         <span>Más</span>
       </button>
@@ -136,6 +144,19 @@ import { ModalDirective } from '../shared/modal.directive';
       border-radius: 6px; padding: 6px 10px; font-size: 13px; cursor: pointer;
     }
     .salir:hover { background: rgba(255,255,255,.12); }
+    .boton-guia {
+      display: flex; align-items: center; gap: 8px; margin: 0 10px 8px; padding: 8px 10px;
+      background: none; border: 1px solid rgba(255,255,255,.3); border-radius: 6px;
+      color: white; font-size: 13px; text-align: left; cursor: pointer;
+    }
+    .boton-guia:hover { background: rgba(255,255,255,.12); }
+    .icono-guia, .guia-movil {
+      flex-shrink: 0; width: 22px; height: 22px; border-radius: 50%;
+      display: inline-flex; align-items: center; justify-content: center;
+      border: 1.5px solid currentColor; font-weight: 700; font-size: 13px; line-height: 1;
+    }
+    .guia-movil { width: 32px; height: 32px; font-size: 16px; background: none; color: white; border-color: rgba(255,255,255,.7); cursor: pointer; }
+    .topbar-acciones { display: flex; align-items: center; gap: 10px; }
 
     .contenido { margin-left: var(--ancho-lateral); min-height: 100vh; }
     .topbar, .tabbar { display: none; }
@@ -206,6 +227,7 @@ import { ModalDirective } from '../shared/modal.directive';
 })
 export class LayoutComponent implements OnInit {
   readonly auth = inject(AuthService);
+  readonly guia = inject(GuiaService);
   private readonly router = inject(Router);
 
   readonly masAbierto = signal(false);

@@ -63,9 +63,9 @@ function hoy(): string { return new Date().toLocaleDateString('sv'); }
     <div class="card">
       <div class="cabecera">
         <h2>Análisis</h2>
-        <button class="btn btn-primary" (click)="nuevo()">+ Nuevo análisis</button>
+        <button class="btn btn-primary" data-guia="analisis-nuevo" (click)="nuevo()">+ Nuevo análisis</button>
       </div>
-      <div class="form-group filtro">
+      <div class="form-group filtro" data-guia="analisis-filtro">
         <label for="analisis-filtro">Recipiente</label>
         <select id="analisis-filtro" [ngModel]="filtroBarrica()" (ngModelChange)="filtrar($event)" name="filtro">
           <option [ngValue]="null">Todos</option>
@@ -133,7 +133,7 @@ function hoy(): string { return new Date().toLocaleDateString('sv'); }
 
     <div class="card" *siAdmin>
       <div class="cabecera">
-        <h2>Rangos de referencia</h2>
+        <h2 data-guia="analisis-rangos">Rangos de referencia</h2>
         <button class="btn btn-secondary" (click)="nuevoRango()">+ Nuevo rango</button>
       </div>
       <p class="ayuda">Un rango de un tipo de vino sustituye al general para ese tipo. Sin mínimo o sin máximo: sin límite por ese lado.</p>

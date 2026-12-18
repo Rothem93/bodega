@@ -27,6 +27,7 @@
     "@capacitor/android": "^9.1.0",
     "@capacitor/core": "^9.1.0",
     "@capacitor/ios": "^9.1.0",
+    "driver.js": "^1.14.0",
     "html5-qrcode": "^2.3.8",
     "jsbarcode": "^3.12.3",
     "rxjs": "~7.8.0",

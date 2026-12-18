@@ -42,7 +42,7 @@ export function sumarLitros(valores: (number | null)[]): number {
   template: `
     <div class="card">
       <h2>Operaciones de bodega</h2>
-      <div class="chips" role="group" aria-label="Operación">
+      <div class="chips" role="group" aria-label="Operación" data-guia="operaciones-modos">
         @for (m of modos; track m.valor) {
           <button type="button" class="chip" [class.active]="modo() === m.valor" [attr.aria-pressed]="modo() === m.valor"
                   (click)="elegirModo(m.valor)">{{ m.nombre }}</button>
@@ -293,7 +293,7 @@ export function sumarLitros(valores: (number | null)[]): number {
     </div>
 
     <div class="card">
-      <h2>Historial de operaciones</h2>
+      <h2 data-guia="operaciones-historial">Historial de operaciones</h2>
       <div class="table-responsive"><table>
         <thead><tr><th>Fecha</th><th>Operación</th><th>Origen</th><th>Destinos</th><th>Vino</th><th>Merma</th><th>Usuario</th></tr></thead>
         <tbody>

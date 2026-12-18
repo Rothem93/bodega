@@ -28,13 +28,13 @@ const FORM_VACIO: MovimientoForm = { tipo: null, entidadId: null, cantidad: null
       <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px; gap:8px; flex-wrap:wrap">
         <h2>Movimientos de stock</h2>
         <div style="display:flex; gap:8px">
-          <button class="btn btn-primary" (click)="openForm('entrada')">+ Entrada</button>
-          <button class="btn btn-secondary" (click)="openForm('ajuste')">Ajuste de inventario</button>
-          <button class="btn btn-secondary" (click)="exportar()" [disabled]="exportando()" title="CSV para Excel con los filtros actuales">{{ exportando() ? 'Generando…' : 'Exportar CSV' }}</button>
+          <button class="btn btn-primary" data-guia="movimientos-entrada" (click)="openForm('entrada')">+ Entrada</button>
+          <button class="btn btn-secondary" data-guia="movimientos-ajuste" (click)="openForm('ajuste')">Ajuste de inventario</button>
+          <button class="btn btn-secondary" data-guia="movimientos-exportar" (click)="exportar()" [disabled]="exportando()" title="CSV para Excel con los filtros actuales">{{ exportando() ? 'Generando…' : 'Exportar CSV' }}</button>
         </div>
       </div>
 
-      <div class="form-row" style="align-items:end">
+      <div class="form-row" style="align-items:end" data-guia="movimientos-filtros">
         <div class="form-group"><label for="movimiento-tipoFiltro">Tipo</label>
           <select id="movimiento-tipoFiltro" [(ngModel)]="tipoFiltro" (ngModelChange)="cambiarTipoFiltro()">
             <option [ngValue]="null">Todos</option>

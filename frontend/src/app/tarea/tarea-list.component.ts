@@ -76,16 +76,16 @@ function ahoraLocal(): string {
         <h2>Tareas programadas</h2>
         <div style="display:flex; gap:8px">
           <button class="btn btn-secondary" (click)="load(currentPage())" title="El planificador ejecuta las pendientes cada minuto">Actualizar</button>
-          <button class="btn btn-primary" (click)="openForm()">+ Programar tarea</button>
+          <button class="btn btn-primary" data-guia="tareas-nueva" (click)="openForm()">+ Programar tarea</button>
         </div>
       </div>
 
-      <div class="chips" role="group" aria-label="Vista">
+      <div class="chips" role="group" aria-label="Vista" data-guia="tareas-vistas">
         @for (v of vistas; track v.valor) {
           <button type="button" class="chip" [class.active]="vista() === v.valor" [attr.aria-pressed]="vista() === v.valor" (click)="elegirVista(v.valor)">{{ v.nombre }}</button>
         }
       </div>
-      <div class="chips">
+      <div class="chips" data-guia="tareas-estados">
         <button class="chip" [class.active]="estado === null" (click)="elegirEstado(null)">Todas</button>
         @for (e of estados; track e) {
           <button class="chip" [class.active]="estado === e" (click)="elegirEstado(e)">{{ nombreEstado(e) }}</button>
