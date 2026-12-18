@@ -99,6 +99,8 @@ public class SecurityConfig {
         config.setAllowedOrigins(List.of("http://localhost:4200", "https://localhost", "capacitor://localhost"));
         config.setAllowedMethods(List.of("GET", "POST", "PUT", "DELETE", "OPTIONS"));
         config.setAllowedHeaders(List.of("*"));
+        // La app móvil lee el nombre del fichero de las exportaciones.
+        config.setExposedHeaders(List.of("Content-Disposition"));
         config.setAllowCredentials(true);
         var source = new UrlBasedCorsConfigurationSource();
         source.registerCorsConfiguration("/api/**", config);

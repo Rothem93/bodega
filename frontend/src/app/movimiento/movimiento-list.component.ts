@@ -30,6 +30,7 @@ const FORM_VACIO: MovimientoForm = { tipo: null, entidadId: null, cantidad: null
         <div style="display:flex; gap:8px">
           <button class="btn btn-primary" (click)="openForm('entrada')">+ Entrada</button>
           <button class="btn btn-secondary" (click)="openForm('ajuste')">Ajuste de inventario</button>
+          <button class="btn btn-secondary" (click)="exportar()" [disabled]="exportando()" title="CSV para Excel con los filtros actuales">{{ exportando() ? 'Generando…' : 'Exportar CSV' }}</button>
         </div>
       </div>
 
@@ -156,12 +157,26 @@ export class MovimientoListComponent implements OnInit {
   page = signal<Page<Movimiento> | null>(null);
   currentPage = signal(0);
   errorListado = signal<string | null>(null);
+  exportando = signal(false);
   aviso = signal<string | null>(null);
 
   tipoFiltro: TipoStock | null = null;
   entidadFiltro: number | null = null;
   motivoFiltro: string | null = null;
   desde: string | null = null;
+
+  /** CSV con los mismos filtros que el listado. */
+  exportar() {
+    this.exportando.set(true);
+    this.errorListado.set(null);
+    this.api.descargar('exportar/movimientos', {
+      tipo: this.tipoFiltro, entidadId: this.entidadFiltro, motivo: this.motivoFiltro, desde: this.desde, hasta: this.hasta
+    }, 'movimientos.csv').subscribe({
+      next: () => this.exportando.set(false),
+      error: err => { this.exportando.set(false); this.errorListado.set(mensajeError(err, 'No se pudo exportar')); }
+    });
+  }
+
   hasta: string | null = null;
   elementosFiltro = signal<ElementoStock[]>([]);
 

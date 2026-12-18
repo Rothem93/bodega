@@ -184,6 +184,7 @@ En el resto de la fase 1, "barrica" quiere decir cualquier recipiente.
 - **6.2 Documentos**: albarán o factura en PDF, IVA y devoluciones.
 - **6.3 Proveedores y escandallo**: ficha de proveedor y coste unitario en cada entrada de mercancía; coste por botella (vino + corcho + cánula + etiquetas) y margen de cada venta; stock valorado.
 - **6.4 Exportación**: CSV o Excel de existencias, movimientos y ventas; si la bodega tiene que presentar declaraciones de existencias y producción, exportación en el formato oficial (confirmar antes qué obligaciones hay).
+  - **Hecho (2026-12-18)**: módulo `exportacion` con `GET /api/exportar/existencias`, `/movimientos` (filtros tipo, entidadId, motivo, desde, hasta) y `/ventas` (desde, hasta, con fila de total). CSV para Excel en español: `;`, coma decimal, fechas dd/MM/yyyy, UTF-8 con BOM, CRLF; los textos que empiezan por `= + - @` llevan un apóstrofo delante para que Excel no los ejecute como fórmulas. Pantalla "Exportar datos" (Control) y botón "Exportar CSV" en Movimientos y Ventas con sus filtros. Las descargas van con el token (`ApiService.descargar`). Pendiente: el formato oficial de las declaraciones de existencias y producción, si la bodega está obligada (confirmar antes), y guardar el fichero en la app de Android (el WebView no descarga ficheros; haría falta un plugin de ficheros o compartir).
 
 ---
 
@@ -197,6 +198,6 @@ En el resto de la fase 1, "barrica" quiere decir cualquier recipiente.
 | 3 | Impresión de códigos | **Hecha** | — |
 | 4 | Recurrencia, calendario, crianza | **Hecha** | — |
 | 5 | Trazabilidad | **Hecha** | — |
-| 6 | Clientes, facturas, costes (6.4 exportar, en cualquier caso) | Según 0.3 | Alto |
+| 6 | Clientes, facturas, costes (6.4 exportar: **hecha**) | Según 0.3 | Alto |
 
-Fases 1 a 5 hechas. Queda la fase 6 (comercial y costes), según se decida 0.3; 6.4 (exportar a CSV/Excel) vale en cualquier caso.
+Fases 1 a 5 y 6.4 hechas. Queda el resto de la fase 6 (clientes, documentos, escandallo), según se decida 0.3.

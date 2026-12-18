@@ -28,7 +28,10 @@ const FORM_VACIO: VentaForm = { botellaId: null, cantidad: 1, precioUnitario: nu
     <div class="card">
       <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px">
         <h2>Ventas</h2>
-        <button class="btn btn-primary" (click)="openForm()">+ Nueva Venta</button>
+        <div style="display:flex; gap:8px">
+          <button class="btn btn-secondary" (click)="exportar()" [disabled]="exportando()" title="CSV para Excel con las fechas elegidas">{{ exportando() ? 'Generando…' : 'Exportar CSV' }}</button>
+          <button class="btn btn-primary" (click)="openForm()">+ Nueva Venta</button>
+        </div>
       </div>
 
       <div class="form-row" style="align-items:end">
@@ -138,12 +141,24 @@ export class VentaListComponent implements OnInit {
   resumen = signal<Resumen | null>(null);
   verDesglose = signal(false);
   errorListado = signal<string | null>(null);
+  exportando = signal(false);
 
   botellas = signal<Botella[]>([]);
   vinos = signal<Vino[]>([]);
   botellasConStock = computed(() => this.botellas().filter(b => b.cantidad > 0));
 
   desde: string | null = null;
+
+  /** CSV de las ventas entre las fechas elegidas. */
+  exportar() {
+    this.exportando.set(true);
+    this.errorListado.set(null);
+    this.api.descargar('exportar/ventas', { desde: this.desde, hasta: this.hasta }, 'ventas.csv').subscribe({
+      next: () => this.exportando.set(false),
+      error: err => { this.exportando.set(false); this.errorListado.set(mensajeError(err, 'No se pudo exportar')); }
+    });
+  }
+
   hasta: string | null = null;
   botellaFiltro: number | null = null;
 

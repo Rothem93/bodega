@@ -1,6 +1,7 @@
 import { Injectable } from '@angular/core';
 import { HttpClient, HttpHeaders, HttpParams } from '@angular/common/http';
-import { Observable } from 'rxjs';
+import { Observable, map } from 'rxjs';
+import { guardarFichero, nombreDeFichero } from './descarga';
 import { environment } from '../../environments/environment';
 
 const BASE = environment.apiUrl;
@@ -41,6 +42,12 @@ export class ApiService {
 
   get<T>(path: string, filtros: Filtros = {}): Observable<T> {
     return this.http.get<T>(`${BASE}/${path}`, { params: conFiltros(new HttpParams(), filtros) });
+  }
+
+  /** Descarga un fichero (CSV de exportación…) y lo guarda con el nombre que da el servidor. */
+  descargar(path: string, filtros: Filtros = {}, porDefecto = 'exportacion.csv'): Observable<void> {
+    return this.http.get(`${BASE}/${path}`, { params: conFiltros(new HttpParams(), filtros), responseType: 'blob', observe: 'response' })
+      .pipe(map(r => guardarFichero(r.body ?? new Blob(), nombreDeFichero(r.headers.get('Content-Disposition'), porDefecto))));
   }
 
   post<T>(path: string, body: unknown): Observable<T> {
