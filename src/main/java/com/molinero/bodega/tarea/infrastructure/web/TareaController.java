@@ -35,4 +35,8 @@ public class TareaController {
     @PostMapping @ResponseStatus(HttpStatus.CREATED) public TareaResponse crear(@Valid @RequestBody TareaRequest request) { return tareaService.crear(request); }
     @PostMapping("/{id}/cancelar") public TareaResponse cancelar(@PathVariable Long id) { return tareaService.cancelar(id); }
     @PostMapping("/{id}/ejecutar") public TareaResponse ejecutarAhora(@PathVariable Long id) { return tareaService.ejecutar(id); }
+    @GetMapping("/recurrentes") public List<RecurrenciaResponse> recurrentes() { return tareaService.recurrentes(); }
+    @PostMapping("/recurrentes") @ResponseStatus(HttpStatus.CREATED) public RecurrenciaResponse crearRecurrente(@Valid @RequestBody RecurrenciaRequest request) { return tareaService.crearRecurrente(request); }
+    @PostMapping("/recurrentes/{id}/activar") public RecurrenciaResponse activar(@PathVariable Long id) { return tareaService.activarRecurrente(id, true); }
+    @PostMapping("/recurrentes/{id}/desactivar") public RecurrenciaResponse desactivar(@PathVariable Long id) { return tareaService.activarRecurrente(id, false); }
 }

@@ -21,6 +21,11 @@ public interface TareaProgramadaRepository extends JpaRepository<TareaProgramada
 
     List<TareaProgramada> findByEstado(EstadoTarea estado);
 
+    /** Si la regla tiene ya una tarea sin terminar (pendiente o en proceso): como mucho una a la vez. */
+    @Query("SELECT COUNT(t) > 0 FROM TareaProgramada t WHERE t.recurrenteId = :recurrenteId"
+            + " AND t.estado IN ('PENDIENTE', 'EN_PROCESO')")
+    boolean tieneSinTerminar(Long recurrenteId);
+
     long countByEstadoAndVinoId(EstadoTarea estado, Long vinoId);
 
     long countByEstadoAndBarricaId(EstadoTarea estado, Long barricaId);

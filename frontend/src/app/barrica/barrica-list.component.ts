@@ -20,13 +20,21 @@ interface Barrica {
   fechaLlenado: string | null; fechaVaciado: string | null;
   graduacion: number | null; umbralWarning: number | null;
   tipoBarricaId: number | null; vinoId: number | null; codigoBarras: string | null; version: number | null;
+  tostado: Tostado | null; anioBarrica: number | null; usos: number | null;
+  zona: string | null; fila: string | null; altura: string | null;
 }
+type Tostado = 'LIGERO' | 'MEDIO' | 'MEDIO_PLUS' | 'FUERTE';
+const TOSTADOS: { valor: Tostado; nombre: string }[] = [
+  { valor: 'LIGERO', nombre: 'Ligero' }, { valor: 'MEDIO', nombre: 'Medio' },
+  { valor: 'MEDIO_PLUS', nombre: 'Medio plus' }, { valor: 'FUERTE', nombre: 'Fuerte' },
+];
 interface Vino { id: number; nombre: string; }
 type BarricaForm = Omit<Barrica, 'id' | 'version'>;
 
 const FORM_VACIO: BarricaForm = {
   nombre: '', tipoRecipiente: 'BARRICA', capacidad: 0, cantidad: 0, fechaLlenado: null, fechaVaciado: null,
-  graduacion: null, umbralWarning: null, tipoBarricaId: null, vinoId: null, codigoBarras: null
+  graduacion: null, umbralWarning: null, tipoBarricaId: null, vinoId: null, codigoBarras: null,
+  tostado: null, anioBarrica: null, usos: 0, zona: null, fila: null, altura: null
 };
 
 interface OperacionFicha {
@@ -59,7 +67,7 @@ interface OperacionFicha {
       <div class="table-responsive"><table>
         <thead>
           <tr>
-            <th>Nombre</th><th>Recipiente</th><th>Tipo de barrica</th><th>Vino</th><th>Capacidad</th><th>Cantidad</th><th>Graduación</th>
+            <th>Nombre</th><th>Recipiente</th><th>Tipo de barrica</th><th>Vino</th><th>Capacidad</th><th>Cantidad</th><th>Graduación</th><th>Ubicación</th>
             <th>Cód. Barras</th><th>Acciones</th>
           </tr>
         </thead>
@@ -75,6 +83,7 @@ interface OperacionFicha {
                 {{ b.cantidad }}L
               </td>
               <td>{{ b.graduacion ?? '-' }}</td>
+              <td>{{ ubicacion(b) }}</td>
               <td><code>{{ b.codigoBarras ?? '-' }}</code></td>
               <td>
                 <a class="btn btn-secondary btn-sm" [routerLink]="['/movimientos']" [queryParams]="{ tipo: 'BARRICA', entidadId: b.id }" style="margin-right:4px; text-decoration:none">Historial</a>
@@ -137,6 +146,31 @@ interface OperacionFicha {
               </select>
             </div>
           }
+          @if (form.tipoRecipiente === 'BARRICA') {
+            <div class="form-row" style="grid-template-columns: repeat(3, 1fr)">
+              <div class="form-group"><label for="barrica-tostado">Tostado</label>
+                <select id="barrica-tostado" [(ngModel)]="form.tostado" name="tostado">
+                  <option [ngValue]="null">-</option>
+                  @for (t of tostados; track t.valor) { <option [ngValue]="t.valor">{{ t.nombre }}</option> }
+                </select>
+              </div>
+              <div class="form-group"><label for="barrica-anioBarrica">Año de la barrica</label>
+                <input id="barrica-anioBarrica" type="number" min="1900" max="2100" step="1" [(ngModel)]="form.anioBarrica" name="anioBarrica">
+              </div>
+              <div class="form-group"><label for="barrica-usos">Usos</label>
+                <input id="barrica-usos" type="number" min="0" step="1" [(ngModel)]="form.usos" name="usos" aria-describedby="barrica-usos-ayuda">
+                <small id="barrica-usos-ayuda" style="color:#666">Suma uno cada vez que se llena estando vacía.</small>
+              </div>
+            </div>
+          }
+          <fieldset style="border:1px solid #ddd; border-radius:6px; padding:6px 12px; margin:8px 0">
+            <legend>Ubicación en la nave</legend>
+            <div class="form-row" style="grid-template-columns: 2fr 1fr 1fr">
+              <div class="form-group"><label for="barrica-zona">Zona</label><input id="barrica-zona" maxlength="50" [(ngModel)]="form.zona" name="zona" placeholder="Nave 1"></div>
+              <div class="form-group"><label for="barrica-fila">Fila</label><input id="barrica-fila" maxlength="20" [(ngModel)]="form.fila" name="fila"></div>
+              <div class="form-group"><label for="barrica-altura">Altura</label><input id="barrica-altura" maxlength="20" [(ngModel)]="form.altura" name="altura"></div>
+            </div>
+          </fieldset>
           <!-- El vino lo fijan las tareas de llenado y lo borran el vaciado y la limpieza; aquí se puede corregir. -->
           <div class="form-group">
             <label for="barrica-vinoId">Vino que contiene</label>
@@ -156,7 +190,7 @@ interface OperacionFicha {
             </div>
           </div>
           @if (editing()) {
-            <p style="margin:12px 0 0; font-size:13px"><a routerLink="/analisis" [queryParams]="{ barricaId: editId }" (click)="closeForm()">Ver análisis y evolución de este recipiente</a></p>
+            <p style="margin:12px 0 0; font-size:13px"><a routerLink="/analisis" [queryParams]="{ barricaId: editId }" (click)="closeForm()">Ver análisis y evolución de este recipiente</a> · <a routerLink="/trazabilidad" [queryParams]="{ barricaId: editId }" (click)="closeForm()">Historial completo</a></p>
           }
           @if (operaciones().length) {
             <section aria-labelledby="barrica-operaciones-titulo" style="margin-top:12px">
@@ -180,6 +214,14 @@ interface OperacionFicha {
   `
 })
 export class BarricaListComponent implements OnInit {
+  readonly tostados = TOSTADOS;
+
+  /** Zona · fila · altura, lo que haya. */
+  ubicacion(b: Barrica): string {
+    const partes = [b.zona, b.fila ? `fila ${b.fila}` : null, b.altura ? `altura ${b.altura}` : null].filter(Boolean);
+    return partes.length ? partes.join(' · ') : '-';
+  }
+
   /** Últimas operaciones del recipiente abierto (texto ya montado). */
   operaciones = signal<{ id: number; fecha: string; texto: string }[]>([]);
   readonly catalogo = inject(CatalogoOpcionesService);
@@ -225,7 +267,7 @@ export class BarricaListComponent implements OnInit {
 
   /** El tipo de barrica (roble…) solo vale para barricas: el backend lo rechaza en depósitos y tinas. */
   cambiarRecipiente(tipo: TipoRecipiente) {
-    if (tipo !== 'BARRICA') this.form.tipoBarricaId = null;
+    if (tipo !== 'BARRICA') { this.form.tipoBarricaId = null; this.form.tostado = null; this.form.anioBarrica = null; }
   }
 
   load(page: number) {

@@ -298,6 +298,11 @@ public class OperacionServiceImpl implements OperacionService {
     }
 
     @Override
+    public List<OperacionResponse> buscarPorVino(Long vinoId) {
+        return repository.findByVinoIdOrderByFechaDesc(vinoId).stream().map(OperacionResponse::from).toList();
+    }
+
+    @Override
     public Page<OperacionResponse> buscar(Long barricaId, Pageable pageable) {
         var ordenada = PageRequest.of(pageable.getPageNumber(), pageable.getPageSize(), MAS_RECIENTE);
         var pagina = barricaId == null ? repository.findAll(ordenada) : repository.findByBarrica(barricaId, ordenada);

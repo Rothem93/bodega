@@ -49,7 +49,7 @@ public class VinoServiceImpl implements VinoService {
         catalogo.comprobarExiste(TipoCatalogo.VINO, r.tipoVinoId());
         if (r.loteId() != null) lotes.findById(r.loteId());
         v.setNombre(r.nombre()); v.setDescripcion(r.descripcion()); v.setCoste(r.coste());
-        v.setTipoUvaId(r.tipoUvaId()); v.setTipoVinoId(r.tipoVinoId()); v.setLoteId(r.loteId()); v.setCodigoBarras(codigos.reservar(TipoCodigo.VINO, v.getId(), r.codigoBarras()));
+        v.setTipoUvaId(r.tipoUvaId()); v.setTipoVinoId(r.tipoVinoId()); v.setLoteId(r.loteId()); v.setMesesCrianza(r.mesesCrianza()); v.setCodigoBarras(codigos.reservar(TipoCodigo.VINO, v.getId(), r.codigoBarras()));
     }
     @Override @Transactional public void delete(Long id) {
         var vino = entity(id);

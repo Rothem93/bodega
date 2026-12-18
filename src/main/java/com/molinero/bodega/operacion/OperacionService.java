@@ -42,4 +42,7 @@ public interface OperacionService {
 
     /** Historial, lo más reciente primero; con {@code barricaId}, las operaciones en que el recipiente es origen o destino. */
     Page<OperacionResponse> buscar(Long barricaId, Pageable pageable);
+
+    /** Operaciones hechas sobre un vino (en coupage, las que lo produjeron), las últimas primero. */
+    List<OperacionResponse> buscarPorVino(Long vinoId);
 }

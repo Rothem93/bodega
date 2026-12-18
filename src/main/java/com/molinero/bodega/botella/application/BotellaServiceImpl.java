@@ -49,6 +49,11 @@ public class BotellaServiceImpl implements BotellaService {
     }
 
     @Override
+    public List<BotellaResponse> findByVinoId(Long vinoId) {
+        return botellaRepository.findByVinoIdOrderByFechaEmbotelladoDesc(vinoId).stream().map(BotellaResponse::from).toList();
+    }
+
+    @Override
     public BotellaResponse findByCodigoBarras(String codigoBarras) {
         return BotellaResponse.from(botellaRepository.findByCodigoBarras(codigoBarras)
                 .orElseThrow(() -> new EntityNotFoundException("Botella no encontrada con código de barras: " + codigoBarras)));
@@ -149,6 +154,8 @@ public class BotellaServiceImpl implements BotellaService {
         botella.setFechaParaVenta(request.fechaParaVenta());
         botella.setCantidad(request.cantidad());
         botella.setVinoId(request.vinoId());
+        // Editar la ficha (que no envía el recipiente) no borra el que guardó el embotellado.
+        if (request.barricaId() != null) botella.setBarricaId(request.barricaId());
         botella.setTipoUvaId(request.tipoUvaId());
         botella.setTipoBarricaId(request.tipoBarricaId());
         botella.setTipoCorchoId(request.tipoCorchoId());

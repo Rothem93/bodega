@@ -138,6 +138,7 @@ class EmbotellarIntegrationTest {
         assertThat(botella.id()).isNotNull();
         assertThat(botella.cantidad()).isEqualTo(50);
         assertThat(botella.vinoId()).isEqualTo(vino.getId());
+        assertThat(botella.barricaId()).isEqualTo(barrica.getId());
         // La botella sale con código propio y se puede escanear.
         assertThat(botella.codigoBarras()).startsWith("BOT-");
         assertThat(escaneoController.escanear(botella.codigoBarras()).tipo()).isEqualTo("botella");

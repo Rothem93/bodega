@@ -8,7 +8,8 @@ import { BarricaListComponent } from './barrica-list.component';
 const pagina = <T>(content: T[]) => ({ content, totalElements: content.length, totalPages: 1, number: 0, size: 20 });
 const BARRICA = {
   id: 1, nombre: 'B-1', tipoRecipiente: 'BARRICA', capacidad: 225, cantidad: 0, fechaLlenado: null, fechaVaciado: null,
-  graduacion: null, umbralWarning: null, tipoBarricaId: 4, vinoId: null, codigoBarras: null, version: 0
+  graduacion: null, umbralWarning: null, tipoBarricaId: 4, vinoId: null, codigoBarras: null, version: 0,
+  tostado: null, anioBarrica: null, usos: 0, zona: null, fila: null, altura: null
 };
 const DEPOSITO = { ...BARRICA, id: 2, nombre: 'D-1', tipoRecipiente: 'DEPOSITO', capacidad: 5000, tipoBarricaId: null };
 

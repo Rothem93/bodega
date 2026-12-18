@@ -1,5 +1,6 @@
 package com.molinero.bodega.barrica.domain;
 
+import com.molinero.bodega.barrica.Tostado;
 import com.molinero.bodega.barrica.TipoRecipiente;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -69,6 +70,26 @@ public class Barrica {
 
     @Column(name = "codigo_barras", unique = true)
     private String codigoBarras;
+
+    @Enumerated(EnumType.STRING)
+    @Column(length = 20)
+    private Tostado tostado;
+
+    @Column(name = "anio_barrica")
+    private Integer anioBarrica;
+
+    /** Llenados tras estar vacía (el primero cuenta): cuántos vinos ha criado la barrica. */
+    @Column(nullable = false)
+    private Integer usos = 0;
+
+    @Column(length = 50)
+    private String zona;
+
+    @Column(length = 20)
+    private String fila;
+
+    @Column(length = 20)
+    private String altura;
 
     /** Bloqueo optimista: dos cambios a la vez sobre la misma ficha dan 409 en lugar de pisarse. */
     @Version

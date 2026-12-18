@@ -28,6 +28,7 @@ export const routes: Routes = [
       { path: 'catalogo', loadComponent: () => import('./catalogo/catalogo.component').then(m => m.CatalogoComponent) },
       { path: 'codigos', loadComponent: () => import('./codigos/codigos.component').then(m => m.CodigosComponent) },
       { path: 'analisis', loadComponent: () => import('./analisis/analisis.component').then(m => m.AnalisisComponent) },
+      { path: 'trazabilidad', loadComponent: () => import('./trazabilidad/trazabilidad.component').then(m => m.TrazabilidadComponent) },
       { path: 'operaciones', loadComponent: () => import('./operacion/operacion.component').then(m => m.OperacionComponent) },
       { path: 'embotellar', loadComponent: () => import('./embotellar/embotellar.component').then(m => m.EmbotellarComponent) },
     ]

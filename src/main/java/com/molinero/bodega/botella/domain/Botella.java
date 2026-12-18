@@ -39,6 +39,10 @@ public class Botella {
     @Column(name = "vino_id")
     private Long vinoId;
 
+    /** Recipiente del que se embotelló (nulo en las dadas de alta a mano y en las anteriores a la V12). */
+    @Column(name = "barrica_id")
+    private Long barricaId;
+
     @Column(name = "tipo_uva_id")
     private Long tipoUvaId;
 

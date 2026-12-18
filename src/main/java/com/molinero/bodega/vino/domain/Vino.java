@@ -18,6 +18,8 @@ public class Vino {
     @Column(name = "tipo_vino_id") private Long tipoVinoId;
     @Column(name = "lote_id") private Long loteId;
     @Column(name = "codigo_barras", unique = true) private String codigoBarras;
+    /** Meses de crianza objetivo en recipiente; el panel avisa al cumplirlos. */
+    @Column(name = "meses_crianza") private Integer mesesCrianza;
     /** Vino de coupage: litros de cada vino de origen (clave: su id). Vacío en un vino que no es mezcla. */
     @ElementCollection
     @CollectionTable(name = "vino_composicion", joinColumns = @JoinColumn(name = "vino_id"))

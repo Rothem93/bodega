@@ -25,6 +25,11 @@ interface Panel {
   tareasPendientesHoy: Tarea[];
   /** Puede faltar con un backend anterior a los análisis. */
   analisisFueraDeRango?: Analisis[];
+  crianzaCumplida?: Crianza[];
+}
+interface Crianza {
+  barricaId: number; barricaNombre: string; vinoId: number; vinoNombre: string; fechaLlenado: string;
+  mesesCrianza: number; cumplida: string;
 }
 
 const NOMBRE_TAREA: Record<string, string> = {
@@ -103,6 +108,19 @@ const NOMBRE_TAREA: Record<string, string> = {
           </ul>
         }
 
+        @if (p.crianzaCumplida?.length) {
+          <h3 class="seccion">Crianza cumplida ({{ p.crianzaCumplida!.length }})</h3>
+          <ul class="alertas">
+            @for (c of p.crianzaCumplida!; track c.barricaId) {
+              <li>
+                <a routerLink="/barricas" [queryParams]="{ editar: c.barricaId }"><strong>{{ c.barricaNombre }}</strong></a>:
+                {{ c.vinoNombre }} lleva desde el {{ c.fechaLlenado | date:'dd/MM/yyyy' }} ({{ c.mesesCrianza }} meses cumplidos el {{ c.cumplida | date:'dd/MM/yyyy' }})
+                <div class="detalle"><a routerLink="/embotellar" [queryParams]="{ vinoId: c.vinoId }">Embotellar</a> · <a routerLink="/operaciones" [queryParams]="{ origen: c.barricaId }">Trasegar</a></div>
+              </li>
+            }
+          </ul>
+        }
+
         @if (p.barricasBajoUmbral.length) {
           <h3 class="seccion">Recipientes bajo umbral ({{ p.barricasBajoUmbral.length }}) <a routerLink="/barricas">Ver recipientes</a></h3>
           <ul class="alertas">
@@ -163,7 +181,7 @@ export class PanelComponent implements OnInit {
     if (!p) return 0;
     return p.tareasConError.length + p.tareasPendientesHoy.length + p.barricasBajoUmbral.length
       + p.stockBajo.length + p.productosCaducados.length + p.productosPorCaducar.length
-      + (p.analisisFueraDeRango?.length ?? 0);
+      + (p.analisisFueraDeRango?.length ?? 0) + (p.crianzaCumplida?.length ?? 0);
   });
 
   constructor(private api: ApiService, private router: Router) {}

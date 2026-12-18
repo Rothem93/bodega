@@ -1,5 +1,6 @@
 package com.molinero.bodega.tarea;
 
+import com.molinero.bodega.tarea.infrastructure.persistence.TareaRecurrenteRepository;
 import com.molinero.bodega.accion.EmbotellarRequest;
 import com.molinero.bodega.accion.EmbotellarService;
 import com.molinero.bodega.barrica.BarricaResponse;
@@ -41,13 +42,14 @@ class TareaServiceTest {
     @Mock private VinoService vinoService;
     @Mock private EmbotellarService embotellarService;
     @Mock private OperacionService operacionService;
+    @Mock private TareaRecurrenteRepository recurrenteRepository;
 
     private TareaServiceImpl tareaService;
 
     @BeforeEach
     void setUp() {
         tareaService = new TareaServiceImpl(tareaRepository, barricaService, vinoService, embotellarService, operacionService,
-                TransactionOperations.withoutTransaction());
+                TransactionOperations.withoutTransaction(), recurrenteRepository);
     }
 
     private void reservaPermitida(Long id) {

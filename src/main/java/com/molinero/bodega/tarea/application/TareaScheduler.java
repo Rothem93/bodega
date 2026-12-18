@@ -15,6 +15,11 @@ public class TareaScheduler {
 
     @Scheduled(fixedDelayString = "${bodega.scheduler.intervalo-ms:60000}")
     public void ejecutarTareasPendientes() {
+        try {
+            tareaService.generarRecurrentes();
+        } catch (RuntimeException e) {
+            log.error("No se pudieron generar las tareas recurrentes", e);
+        }
         var pendientes = tareaService.findPendientesParaEjecutar();
         if (!pendientes.isEmpty()) {
             log.info("Ejecutando {} tarea(s) pendiente(s)", pendientes.size());

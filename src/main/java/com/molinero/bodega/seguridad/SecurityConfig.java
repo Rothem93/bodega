@@ -69,7 +69,8 @@ public class SecurityConfig {
                         // códigos), operaciones de bodega y registrar análisis.
                         .requestMatchers(HttpMethod.POST, "/api/acciones/embotellar", "/api/ventas",
                                 "/api/movimientos/entrada", "/api/movimientos/ajuste",
-                                "/api/tareas", "/api/tareas/*/ejecutar", "/api/tareas/*/cancelar",
+                                "/api/tareas", "/api/tareas/*/ejecutar", "/api/tareas/*/cancelar", "/api/tareas/recurrentes",
+                                "/api/tareas/recurrentes/*/activar", "/api/tareas/recurrentes/*/desactivar",
                                 "/api/escaneo/etiquetas", "/api/operaciones/**", "/api/analisis")
                         .hasAnyRole("ADMIN", "OPERARIO")
                         // Todo lo demás que cambia datos (fichas, catálogo, borrados), solo el administrador.

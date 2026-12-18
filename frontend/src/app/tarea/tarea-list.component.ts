@@ -1,5 +1,6 @@
-import { Component, OnInit, signal, inject } from '@angular/core';
+import { Component, OnInit, computed, signal, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { Observable } from 'rxjs';
 import { CommonModule } from '@angular/common';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { ApiService, Page, mensajeError } from '../shared/api.service';
@@ -15,7 +16,15 @@ interface Tarea {
   barricaId: number | null; vinoId: number | null; litros: number | null;
   cantidadBotellas: number | null; litrosPorBotella: number | null;
   observaciones: string | null; errorDetalle: string | null; barricaDestinoId: number | null;
+  recurrenteId?: number | null;
 }
+type Unidad = 'DIAS' | 'SEMANAS' | 'MESES';
+type Vista = 'LISTA' | 'MES' | 'SEMANA';
+interface Regla {
+  id: number; tipo: Tipo; barricaId: number; barricaDestinoId: number | null; vinoId: number | null; litros: number | null;
+  observaciones: string | null; cadaN: number; unidad: Unidad; proxima: string; hasta: string | null; activa: boolean;
+}
+interface Dia { fecha: string; numero: number; delMes: boolean; hoy: boolean; tareas: Tarea[]; }
 interface Barrica { id: number; nombre: string; capacidad: number; cantidad: number; vinoId: number | null; }
 interface Vino { id: number; nombre: string; }
 interface TareaForm {
@@ -32,6 +41,23 @@ const TIPOS: { valor: Tipo; nombre: string }[] = [
   { valor: 'QUIMICOS_CONTROLES', nombre: 'Químicos / controles' },
   { valor: 'EMBOTELLADO', nombre: 'Embotellado' },
 ];
+
+const UNIDADES: { valor: Unidad; nombre: string; singular: string }[] = [
+  { valor: 'DIAS', nombre: 'días', singular: 'día' },
+  { valor: 'SEMANAS', nombre: 'semanas', singular: 'semana' },
+  { valor: 'MESES', nombre: 'meses', singular: 'mes' },
+];
+const DIAS_SEMANA = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
+
+/** Fecha local yyyy-MM-dd (no UTC). */
+export function fechaLocal(d: Date): string { return d.toLocaleDateString('sv'); }
+
+/** Lunes de la semana de la fecha dada. */
+export function lunes(d: Date): Date {
+  const r = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+  r.setDate(r.getDate() - ((r.getDay() + 6) % 7));
+  return r;
+}
 
 /** Fecha y hora local en el formato de un input datetime-local (yyyy-MM-ddTHH:mm). */
 function ahoraLocal(): string {
@@ -54,6 +80,11 @@ function ahoraLocal(): string {
         </div>
       </div>
 
+      <div class="chips" role="group" aria-label="Vista">
+        @for (v of vistas; track v.valor) {
+          <button type="button" class="chip" [class.active]="vista() === v.valor" [attr.aria-pressed]="vista() === v.valor" (click)="elegirVista(v.valor)">{{ v.nombre }}</button>
+        }
+      </div>
       <div class="chips">
         <button class="chip" [class.active]="estado === null" (click)="elegirEstado(null)">Todas</button>
         @for (e of estados; track e) {
@@ -67,20 +98,52 @@ function ahoraLocal(): string {
             @for (t of tipos; track t.valor) { <option [ngValue]="t.valor">{{ t.nombre }}</option> }
           </select>
         </div>
-        <div class="form-group"><label for="tarea-desde">Desde</label><input id="tarea-desde" type="date" [(ngModel)]="desde" (ngModelChange)="load(0)"></div>
-        <div class="form-group"><label for="tarea-hasta">Hasta</label><input id="tarea-hasta" type="date" [(ngModel)]="hasta" (ngModelChange)="load(0)"></div>
+        @if (vista() === 'LISTA') {
+          <div class="form-group"><label for="tarea-desde">Desde</label><input id="tarea-desde" type="date" [(ngModel)]="desde" (ngModelChange)="load(0)"></div>
+          <div class="form-group"><label for="tarea-hasta">Hasta</label><input id="tarea-hasta" type="date" [(ngModel)]="hasta" (ngModelChange)="load(0)"></div>
+        }
       </div>
 
       @if (aviso()) { <div class="alert alert-success" role="status">{{ aviso() }}</div> }
       @if (errorListado()) { <div class="alert alert-error" role="alert">{{ errorListado() }}</div> }
 
+      @if (vista() !== 'LISTA') {
+        <div class="cal-nav">
+          <button type="button" class="btn btn-secondary btn-sm" (click)="mover(-1)" [attr.aria-label]="vista() === 'MES' ? 'Mes anterior' : 'Semana anterior'">‹</button>
+          <button type="button" class="btn btn-secondary btn-sm" (click)="irAHoy()">Hoy</button>
+          <button type="button" class="btn btn-secondary btn-sm" (click)="mover(1)" [attr.aria-label]="vista() === 'MES' ? 'Mes siguiente' : 'Semana siguiente'">›</button>
+          <h3 class="cal-titulo" aria-live="polite">{{ tituloCalendario() }}</h3>
+        </div>
+        <div class="calendario" [class.semana]="vista() === 'SEMANA'" role="grid" [attr.aria-label]="tituloCalendario()">
+          <div class="cal-fila cal-cabecera" role="row">
+            @for (d of diasSemana; track d) { <div role="columnheader">{{ d }}</div> }
+          </div>
+          @for (semana of semanas(); track $index) {
+            <div class="cal-fila" role="row">
+              @for (dia of semana; track dia.fecha) {
+                <div class="cal-dia" role="gridcell" [class.fuera]="!dia.delMes" [class.hoy]="dia.hoy" [attr.aria-label]="(dia.fecha | date:'EEEE d MMMM') + ': ' + dia.tareas.length + ' tareas'">
+                  <div class="cal-numero">{{ dia.numero }}</div>
+                  @for (t of dia.tareas; track t.id) {
+                    <div class="cal-tarea badge-{{ t.estado }}" [title]="nombreEstado(t.estado) + ' · ' + nombreBarrica(t.barricaId) + (t.observaciones ? ' · ' + t.observaciones : '')">
+                      {{ t.fechaProgramada | date:'HH:mm' }} {{ nombreTipo(t.tipo) }}@if (vista() === 'SEMANA') { · {{ nombreBarrica(t.barricaId) }} }@if (t.recurrenteId) { <span aria-label="se repite">↻</span> }
+                    </div>
+                  }
+                </div>
+              }
+            </div>
+          }
+        </div>
+        <p class="leyenda">
+          @for (e of estados; track e) { <span class="badge badge-{{ e }}">{{ nombreEstado(e) }}</span> }
+        </p>
+      } @else {
       <div class="table-responsive"><table>
         <thead><tr><th>Programada</th><th>Tipo</th><th>Estado</th><th>Recipiente</th><th style="min-width:200px">Detalle</th><th>Ejecutada</th><th>Acciones</th></tr></thead>
         <tbody>
           @for (t of items(); track t.id) {
             <tr>
               <td>{{ t.fechaProgramada | date:'dd/MM/yyyy HH:mm' }}</td>
-              <td>{{ nombreTipo(t.tipo) }}</td>
+              <td>{{ nombreTipo(t.tipo) }}@if (t.recurrenteId) { <span title="Se repite" aria-label="se repite"> ↻</span> }</td>
               <td><span class="badge badge-{{ t.estado }}">{{ nombreEstado(t.estado) }}</span></td>
               <td>{{ nombreBarrica(t.barricaId) }}</td>
               <td>
@@ -112,7 +175,33 @@ function ahoraLocal(): string {
           <button class="btn btn-secondary btn-sm" [disabled]="currentPage() >= page()!.totalPages - 1" (click)="load(currentPage() + 1)">Siguiente</button>
         </div>
       }
+      }
     </div>
+
+    @if (reglas().length) {
+      <div class="card">
+        <h2>Tareas que se repiten</h2>
+        <div class="table-responsive"><table>
+          <thead><tr><th>Tipo</th><th>Recipiente</th><th>Cada</th><th>Próxima</th><th>Hasta</th><th>Estado</th><th>Acciones</th></tr></thead>
+          <tbody>
+            @for (r of reglas(); track r.id) {
+              <tr>
+                <td>{{ nombreTipo(r.tipo) }}@if (r.observaciones) { <div style="color:#888; font-size:12px">{{ r.observaciones }}</div> }</td>
+                <td>{{ nombreBarrica(r.barricaId) }}</td>
+                <td>{{ textoCada(r.cadaN, r.unidad) }}</td>
+                <td>{{ r.activa ? (r.proxima | date:'dd/MM/yyyy HH:mm') : '-' }}</td>
+                <td>{{ r.hasta ? (r.hasta | date:'dd/MM/yyyy') : 'Sin fin' }}</td>
+                <td><span class="badge" [class.badge-COMPLETADA]="r.activa" [class.badge-CANCELADA]="!r.activa">{{ r.activa ? 'Activa' : 'Parada' }}</span></td>
+                <td>
+                  <button class="btn btn-secondary btn-sm" (click)="activar(r, !r.activa)" [disabled]="ocupadaRegla() === r.id">{{ r.activa ? 'Parar' : 'Reanudar' }}</button>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table></div>
+        <p style="font-size:13px; color:#666">Se genera la siguiente cuando la actual se completa o se cancela (como mucho una pendiente por regla). Una hecha con retraso no adelanta las siguientes: van en la siguiente fecha de su cadencia.</p>
+      </div>
+    }
 
     @if (showForm()) {
       <app-ficha-modal (cerrar)="closeForm()">
@@ -175,6 +264,25 @@ function ahoraLocal(): string {
               </div>
             }
             <div class="form-group"><label for="tarea-observaciones">Observaciones</label><textarea id="tarea-observaciones" [(ngModel)]="form.observaciones" name="observaciones" rows="2"></textarea></div>
+            <fieldset class="repetir">
+              <legend><label class="check"><input type="checkbox" [(ngModel)]="repetir" name="repetir"> Repetir</label></legend>
+              @if (repetir) {
+                <div class="form-row" style="grid-template-columns: repeat(3, 1fr)">
+                  <div class="form-group"><label for="tarea-cadaN">Cada *</label>
+                    <input id="tarea-cadaN" type="number" min="1" max="365" step="1" [(ngModel)]="cadaN" name="cadaN" required>
+                  </div>
+                  <div class="form-group"><label for="tarea-unidad">Unidad *</label>
+                    <select id="tarea-unidad" [(ngModel)]="unidad" name="unidad" required>
+                      @for (u of unidades; track u.valor) { <option [ngValue]="u.valor">{{ u.nombre }}</option> }
+                    </select>
+                  </div>
+                  <div class="form-group"><label for="tarea-repetirHasta">Hasta</label>
+                    <input id="tarea-repetirHasta" type="date" [(ngModel)]="repetirHasta" name="repetirHasta" [min]="form.fechaProgramada.slice(0, 10)">
+                  </div>
+                </div>
+                <small style="color:#666">Se crea la primera ahora y cada siguiente cuando la anterior se completa o se cancela.</small>
+              }
+            </fieldset>
             @if (errorForm()) { <div class="alert alert-error" role="alert">{{ errorForm() }}</div> }
             <div style="display:flex; gap:8px; margin-top:16px">
               <button type="submit" class="btn btn-primary" [disabled]="guardando() || !puedeGuardar()">Programar</button>
@@ -184,11 +292,99 @@ function ahoraLocal(): string {
         </form>
       </app-ficha-modal>
     }
-  `
+  `,
+  styles: [`
+    .cal-nav { display: flex; align-items: center; gap: 6px; margin: 8px 0; }
+    .cal-titulo { margin: 0 0 0 8px; font-size: 16px; }
+    .calendario { border: 1px solid #ddd; border-radius: 6px; overflow: hidden; }
+    .cal-fila { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); }
+    .cal-cabecera div { padding: 4px; font-size: 12px; font-weight: 600; text-align: center; background: #f5f5f5; }
+    .cal-dia { min-height: 84px; padding: 4px; border-top: 1px solid #eee; border-left: 1px solid #eee; font-size: 12px; overflow: hidden; }
+    .cal-dia:first-child { border-left: none; }
+    .semana .cal-dia { min-height: 220px; }
+    .cal-dia.fuera { background: #fafafa; color: #aaa; }
+    .cal-dia.hoy .cal-numero { background: #6b2fa0; color: #fff; border-radius: 999px; display: inline-block; min-width: 22px; text-align: center; }
+    .cal-numero { font-weight: 600; margin-bottom: 2px; }
+    .cal-tarea { border-radius: 4px; padding: 1px 4px; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .semana .cal-tarea { white-space: normal; }
+    .leyenda { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+    .repetir { border: 1px solid #ddd; border-radius: 6px; padding: 6px 12px; margin-top: 8px; }
+    .repetir legend { padding: 0 4px; }
+    .check { display: inline-flex; gap: 6px; align-items: center; font-weight: 600; }
+    @media (max-width: 600px) {
+      .cal-dia { min-height: 56px; padding: 2px; font-size: 11px; }
+      .cal-tarea { font-size: 10px; }
+      .semana .cal-fila:not(.cal-cabecera) { grid-template-columns: 1fr; }
+      .semana .cal-cabecera { display: none; }
+      .semana .cal-dia { min-height: 0; border-left: none; }
+    }
+  `]
 })
 export class TareaListComponent implements OnInit {
   readonly estados = ESTADOS;
   readonly tipos = TIPOS;
+  readonly unidades = UNIDADES;
+  readonly diasSemana = DIAS_SEMANA;
+  readonly vistas: { valor: Vista; nombre: string }[] = [
+    { valor: 'LISTA', nombre: 'Lista' }, { valor: 'MES', nombre: 'Mes' }, { valor: 'SEMANA', nombre: 'Semana' },
+  ];
+
+  readonly vista = signal<Vista>('LISTA');
+  /** Un día del mes o de la semana que se ve en el calendario. */
+  readonly referencia = signal(new Date());
+  readonly tareasCalendario = signal<Tarea[]>([]);
+  readonly reglas = signal<Regla[]>([]);
+  readonly ocupadaRegla = signal<number | null>(null);
+
+  repetir = false;
+  cadaN = 1;
+  unidad: Unidad = 'SEMANAS';
+  repetirHasta: string | null = null;
+
+  /** Primer y último día visibles (semanas completas de lunes a domingo). */
+  readonly rango = computed(() => {
+    const ref = this.referencia();
+    if (this.vista() === 'SEMANA') {
+      const inicio = lunes(ref);
+      const fin = new Date(inicio); fin.setDate(fin.getDate() + 6);
+      return { inicio, fin };
+    }
+    const inicio = lunes(new Date(ref.getFullYear(), ref.getMonth(), 1));
+    const ultimo = new Date(ref.getFullYear(), ref.getMonth() + 1, 0);
+    const fin = lunes(ultimo); fin.setDate(fin.getDate() + 6);
+    return { inicio, fin };
+  });
+
+  readonly semanas = computed<Dia[][]>(() => {
+    const { inicio, fin } = this.rango();
+    const mes = this.referencia().getMonth();
+    const hoy = fechaLocal(new Date());
+    const porDia = new Map<string, Tarea[]>();
+    for (const t of this.tareasCalendario()) {
+      const clave = t.fechaProgramada.slice(0, 10);
+      porDia.set(clave, [...(porDia.get(clave) ?? []), t]);
+    }
+    const semanas: Dia[][] = [];
+    for (const d = new Date(inicio); d <= fin; d.setDate(d.getDate() + 1)) {
+      if ((d.getDay() + 6) % 7 === 0) semanas.push([]);
+      const fecha = fechaLocal(d);
+      semanas[semanas.length - 1].push({
+        fecha, numero: d.getDate(), delMes: this.vista() === 'SEMANA' || d.getMonth() === mes, hoy: fecha === hoy,
+        tareas: (porDia.get(fecha) ?? []).sort((a, b) => a.fechaProgramada.localeCompare(b.fechaProgramada)),
+      });
+    }
+    return semanas;
+  });
+
+  readonly tituloCalendario = computed(() => {
+    const { inicio, fin } = this.rango();
+    if (this.vista() === 'SEMANA') {
+      const f = (d: Date) => d.toLocaleDateString('es-ES', { day: 'numeric', month: 'short' });
+      return `Semana del ${f(inicio)} al ${f(fin)}`;
+    }
+    const texto = this.referencia().toLocaleDateString('es-ES', { month: 'long', year: 'numeric' });
+    return texto.charAt(0).toUpperCase() + texto.slice(1);
+  });
 
   items = signal<Tarea[]>([]);
   page = signal<Page<Tarea> | null>(null);
@@ -224,6 +420,7 @@ export class TareaListComponent implements OnInit {
       this.router.navigate([], { queryParams: { nueva: null, barricaId: null }, queryParamsHandling: 'merge', replaceUrl: true });
     }
     this.load(0);
+    this.cargarReglas();
     this.cargarBarricas();
     this.api.getPage<Vino>('vinos', 0, 1000).subscribe(p => this.vinos.set(p.content));
   }
@@ -260,9 +457,53 @@ export class TareaListComponent implements OnInit {
     this.load(0);
   }
 
+  elegirVista(v: Vista) {
+    this.vista.set(v);
+    this.load(0);
+  }
+
+  mover(paso: number) {
+    const r = new Date(this.referencia());
+    if (this.vista() === 'MES') r.setMonth(r.getMonth() + paso, 1);
+    else r.setDate(r.getDate() + 7 * paso);
+    this.referencia.set(r);
+    this.load(0);
+  }
+
+  irAHoy() {
+    this.referencia.set(new Date());
+    this.load(0);
+  }
+
+  textoCada(n: number, unidad: Unidad): string {
+    const u = UNIDADES.find(x => x.valor === unidad)!;
+    return n === 1 ? `Cada ${u.singular}` : `Cada ${n} ${u.nombre}`;
+  }
+
+  activar(r: Regla, activa: boolean) {
+    this.ocupadaRegla.set(r.id);
+    this.api.post<Regla>(`tareas/recurrentes/${r.id}/${activa ? 'activar' : 'desactivar'}`, {}).subscribe({
+      next: actualizada => {
+        this.ocupadaRegla.set(null);
+        this.reglas.update(lista => lista.map(x => x.id === actualizada.id ? actualizada : x));
+      },
+      error: err => { this.ocupadaRegla.set(null); this.errorListado.set(mensajeError(err)); },
+    });
+  }
+
   /** {@code limpiarAvisos} a false para conservar el resultado de una acción al recargar tras ella. */
   load(page: number, limpiarAvisos = true) {
     if (limpiarAvisos) { this.errorListado.set(null); this.aviso.set(null); }
+    if (this.vista() !== 'LISTA') {
+      // El calendario pide todas las del rango visible (con los filtros de estado y tipo).
+      const { inicio, fin } = this.rango();
+      this.api.getPage<Tarea>('tareas', 0, 500, { estado: this.estado, tipo: this.tipo, desde: fechaLocal(inicio), hasta: fechaLocal(fin) })
+        .subscribe({
+          next: p => this.tareasCalendario.set(p.content),
+          error: err => this.errorListado.set(mensajeError(err, 'No se pudieron cargar las tareas'))
+        });
+      return;
+    }
     this.api.getPage<Tarea>('tareas', page, 20, { estado: this.estado, tipo: this.tipo, desde: this.desde, hasta: this.hasta })
       .subscribe({
         next: p => { this.page.set(p); this.items.set(p.content); this.currentPage.set(p.number); },
@@ -284,6 +525,10 @@ export class TareaListComponent implements OnInit {
 
   openForm() {
     this.form = this.formVacio();
+    this.repetir = false;
+    this.cadaN = 1;
+    this.unidad = 'SEMANAS';
+    this.repetirHasta = null;
     this.errorForm.set(null);
     this.cargarBarricas();  // los litros cambian al ejecutarse tareas
     this.showForm.set(true);
@@ -306,12 +551,18 @@ export class TareaListComponent implements OnInit {
   guardar() {
     this.guardando.set(true);
     this.errorForm.set(null);
-    this.api.post<Tarea>('tareas', this.form).subscribe({
-      next: t => {
+    const peticion: Observable<unknown> = this.repetir
+      ? this.api.post<Regla>('tareas/recurrentes', { tarea: this.form, cadaN: this.cadaN, unidad: this.unidad, hasta: this.repetirHasta || null })
+      : this.api.post<Tarea>('tareas', this.form);
+    peticion.subscribe({
+      next: () => {
         this.guardando.set(false);
         this.closeForm();
-        this.aviso.set(`Tarea programada para el ${new Date(t.fechaProgramada).toLocaleString()}.`);
+        const cuando = new Date(this.form.fechaProgramada).toLocaleString();
+        this.aviso.set(this.repetir ? `Tarea programada para el ${cuando}; se repetirá ${this.textoCada(this.cadaN, this.unidad).toLowerCase()}.`
+          : `Tarea programada para el ${cuando}.`);
         this.load(0, false);
+        if (this.repetir) this.cargarReglas();
       },
       error: err => {
         this.guardando.set(false);
@@ -344,6 +595,10 @@ export class TareaListComponent implements OnInit {
 
   private formVacio(): TareaForm {
     return { tipo: 'LLENADO', fechaProgramada: ahoraLocal(), barricaId: null, vinoId: null, litros: null, observaciones: null, barricaDestinoId: null };
+  }
+
+  private cargarReglas() {
+    this.api.get<Regla[]>('tareas/recurrentes').subscribe(r => this.reglas.set(r));
   }
 
   private cargarBarricas() {

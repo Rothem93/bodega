@@ -50,7 +50,8 @@ interface Botella {
                    [class.disabled]="b.cantidad < 1" style="margin-right:4px; text-decoration:none">Vender</a>
                 <a class="btn btn-secondary btn-sm" [routerLink]="['/ventas']" [queryParams]="{ botellaId: b.id }"
                    style="margin-right:4px; text-decoration:none">Ventas</a>
-                <a class="btn btn-secondary btn-sm" [routerLink]="['/movimientos']" [queryParams]="{ tipo: 'BOTELLA', entidadId: b.id }" style="margin-right:4px; text-decoration:none">Historial</a>
+                <a class="btn btn-secondary btn-sm" [routerLink]="['/trazabilidad']" [queryParams]="{ botellaId: b.id }" style="margin-right:4px; text-decoration:none">Trazabilidad</a>
+                <a class="btn btn-secondary btn-sm" [routerLink]="['/movimientos']" [queryParams]="{ tipo: 'BOTELLA', entidadId: b.id }" style="margin-right:4px; text-decoration:none">Stock</a>
                 <button *siAdmin class="btn btn-secondary btn-sm" (click)="openForm(b)">Editar</button>
                 <button *siAdmin class="btn btn-danger btn-sm" (click)="eliminar(b.id)" style="margin-left:4px">Eliminar</button>
               </td>

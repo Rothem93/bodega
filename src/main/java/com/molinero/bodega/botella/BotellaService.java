@@ -19,6 +19,9 @@ public interface BotellaService {
 
     BotellaResponse findByCodigoBarras(String codigoBarras);
 
+    /** Botellas de un vino, las últimas embotelladas primero. */
+    List<BotellaResponse> findByVinoId(Long vinoId);
+
     /** Alta a mano: la cantidad inicial se apunta como movimiento ALTA. */
     default BotellaResponse create(BotellaRequest request) {
         return create(request, OrigenMovimiento.de(MotivoMovimiento.ALTA));

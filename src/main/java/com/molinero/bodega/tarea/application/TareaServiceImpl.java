@@ -1,5 +1,10 @@
 package com.molinero.bodega.tarea.application;
 
+import org.springframework.data.domain.Sort;
+import com.molinero.bodega.tarea.infrastructure.persistence.TareaRecurrenteRepository;
+import com.molinero.bodega.tarea.domain.TareaRecurrente;
+import com.molinero.bodega.tarea.RecurrenciaResponse;
+import com.molinero.bodega.tarea.RecurrenciaRequest;
 import com.molinero.bodega.accion.EmbotellarRequest;
 import com.molinero.bodega.accion.EmbotellarService;
 import com.molinero.bodega.barrica.BarricaService;
@@ -43,6 +48,7 @@ public class TareaServiceImpl implements TareaService {
     private final EmbotellarService embotellarService;
     private final OperacionService operacionService;
     private final TransactionOperations transaccion;
+    private final TareaRecurrenteRepository recurrenteRepository;
 
     @Override
     public Page<TareaResponse> findAll(Pageable pageable) {
@@ -76,6 +82,10 @@ public class TareaServiceImpl implements TareaService {
     @Override
     @Transactional
     public TareaResponse crear(TareaRequest request) {
+        return TareaResponse.from(nueva(request, null));
+    }
+
+    private TareaProgramada nueva(TareaRequest request, Long recurrenteId) {
         // Lanzan EntityNotFoundException (404) si no existen; el validador ya exige los campos según el tipo.
         barricaService.findById(request.barricaId());
         if (request.vinoId() != null) {
@@ -107,7 +117,8 @@ public class TareaServiceImpl implements TareaService {
         tarea.setEtiquetaDelanteraId(request.etiquetaDelanteraId());
         tarea.setEtiquetaTraseraId(request.etiquetaTraseraId());
         tarea.setObservaciones(request.observaciones());
-        return TareaResponse.from(tareaRepository.save(tarea));
+        tarea.setRecurrenteId(recurrenteId);
+        return tareaRepository.save(tarea);
     }
 
     @Override
@@ -140,6 +151,82 @@ public class TareaServiceImpl implements TareaService {
         tarea.setFechaEjecucion(LocalDateTime.now());
         log.info("Tarea {} completada con {}", id, referencia);
         return TareaResponse.from(tareaRepository.save(tarea));
+    }
+
+    @Override
+    @Transactional
+    public RecurrenciaResponse crearRecurrente(RecurrenciaRequest request) {
+        var t = request.tarea();
+        if (request.hasta() != null && request.hasta().isBefore(t.fechaProgramada().toLocalDate())) {
+            throw new IllegalStateException("La fecha final de la repetición es anterior a la primera tarea");
+        }
+        var regla = new TareaRecurrente();
+        regla.setTipo(t.tipo());
+        regla.setBarricaId(t.barricaId());
+        regla.setVinoId(t.vinoId());
+        regla.setBarricaDestinoId(t.barricaDestinoId());
+        regla.setLitros(t.litros());
+        regla.setCantidadBotellas(t.cantidadBotellas());
+        regla.setLitrosPorBotella(t.litrosPorBotella());
+        regla.setCorchoId(t.corchoId());
+        regla.setCanulaId(t.canulaId());
+        regla.setEtiquetaDelanteraId(t.etiquetaDelanteraId());
+        regla.setEtiquetaTraseraId(t.etiquetaTraseraId());
+        regla.setObservaciones(t.observaciones());
+        regla.setCadaN(request.cadaN());
+        regla.setUnidad(request.unidad());
+        regla.setHasta(request.hasta());
+        regla.setProxima(t.fechaProgramada());
+        regla = recurrenteRepository.save(regla);
+        // La primera se crea ya (y valida la plantilla: si falla, no queda la regla).
+        nueva(t, regla.getId());
+        regla.setProxima(regla.siguiente(t.fechaProgramada()));
+        return RecurrenciaResponse.from(regla);
+    }
+
+    @Override
+    public List<RecurrenciaResponse> recurrentes() {
+        return recurrenteRepository.findAll(Sort.by("id")).stream().map(RecurrenciaResponse::from).toList();
+    }
+
+    @Override
+    @Transactional
+    public RecurrenciaResponse activarRecurrente(Long id, boolean activa) {
+        var regla = recurrenteRepository.findById(id)
+                .orElseThrow(() -> new EntityNotFoundException("Tarea recurrente no encontrada: " + id));
+        regla.setActiva(activa);
+        return RecurrenciaResponse.from(regla);
+    }
+
+    @Override
+    public int generarRecurrentes() {
+        var creadas = 0;
+        for (var id : recurrenteRepository.findIdsActivas()) {
+            try {
+                if (Boolean.TRUE.equals(transaccion.execute(status -> generarSiguiente(id)))) creadas++;
+            } catch (RuntimeException e) {
+                log.warn("La tarea recurrente {} no pudo generar la siguiente y se desactiva: {}", id, e.getMessage());
+                transaccion.executeWithoutResult(status -> recurrenteRepository.findById(id)
+                        .ifPresent(r -> r.setActiva(false)));
+            }
+        }
+        return creadas;
+    }
+
+    private boolean generarSiguiente(Long id) {
+        var regla = recurrenteRepository.findById(id).orElse(null);
+        if (regla == null || !regla.isActiva() || tareaRepository.tieneSinTerminar(id)) return false;
+        // Hecha con retraso (o reactivada): la siguiente va en la primera fecha de la cadencia que no haya pasado.
+        var fecha = regla.getProxima();
+        var ahora = LocalDateTime.now();
+        while (fecha.isBefore(ahora)) fecha = regla.siguiente(fecha);
+        if (regla.getHasta() != null && fecha.toLocalDate().isAfter(regla.getHasta())) {
+            regla.setActiva(false);
+            return false;
+        }
+        nueva(regla.peticion(fecha), id);
+        regla.setProxima(regla.siguiente(fecha));
+        return true;
     }
 
     @Override

@@ -46,6 +46,7 @@ export const GRUPOS_MENU: GrupoMenu[] = [
   {
     titulo: 'Control',
     items: [
+      { ruta: '/trazabilidad', texto: 'Trazabilidad' },
       { ruta: '/movimientos', texto: 'Movimientos de stock' },
       { ruta: '/codigos', texto: 'Imprimir códigos' }
     ]

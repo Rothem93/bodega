@@ -18,6 +18,15 @@ public record BotellaRequest(
         Long tipoCanulaId,
         Long etiquetaDelanteraId,
         Long etiquetaTraseraId,
-        String codigoBarras
+        String codigoBarras,
+        Long barricaId
 ) {
+
+    /** Sin recipiente de origen (alta a mano). */
+    public BotellaRequest(LocalDateTime fechaEmbotellado, LocalDate fechaParaVenta, Integer cantidad, Long vinoId,
+                          Long tipoUvaId, Long tipoBarricaId, Long tipoCorchoId, Long tipoVinoId, Long tipoCanulaId,
+                          Long etiquetaDelanteraId, Long etiquetaTraseraId, String codigoBarras) {
+        this(fechaEmbotellado, fechaParaVenta, cantidad, vinoId, tipoUvaId, tipoBarricaId, tipoCorchoId, tipoVinoId,
+                tipoCanulaId, etiquetaDelanteraId, etiquetaTraseraId, codigoBarras, null);
+    }
 }

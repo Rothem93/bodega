@@ -57,15 +57,22 @@ declare const Html5Qrcode: any;
             <div style="display:flex; gap:8px; flex-wrap:wrap; justify-content:flex-end">
               <!-- Acción habitual según lo escaneado, además de abrir su ficha. -->
               @switch (resultado()!.tipo) {
-                @case ('botella') { <button class="btn btn-success btn-sm" (click)="vender()">Vender</button> }
+                @case ('botella') {
+                  <button class="btn btn-success btn-sm" (click)="vender()">Vender</button>
+                  <a class="btn btn-secondary btn-sm" routerLink="/trazabilidad" [queryParams]="{ botellaId: resultado()!.id }">Trazabilidad</a>
+                }
                 @case ('barrica') {
                   <button class="btn btn-success btn-sm" (click)="programarTarea()">Programar tarea</button>
                   <a class="btn btn-secondary btn-sm" routerLink="/operaciones" [queryParams]="{ origen: resultado()!.id }">Trasegar</a>
                   <a class="btn btn-secondary btn-sm" routerLink="/operaciones" [queryParams]="{ accion: 'relleno', destino: resultado()!.id }">Rellenar</a>
                   <a class="btn btn-secondary btn-sm" routerLink="/operaciones" [queryParams]="{ accion: 'merma', origen: resultado()!.id }">Merma</a>
                   <a class="btn btn-secondary btn-sm" routerLink="/analisis" [queryParams]="{ nueva: 1, barricaId: resultado()!.id }">Análisis</a>
+                  <a class="btn btn-secondary btn-sm" routerLink="/trazabilidad" [queryParams]="{ barricaId: resultado()!.id }">Historial</a>
                 }
-                @case ('vino') { <button class="btn btn-success btn-sm" (click)="embotellar()">Embotellar</button> }
+                @case ('vino') {
+                  <button class="btn btn-success btn-sm" (click)="embotellar()">Embotellar</button>
+                  <a class="btn btn-secondary btn-sm" routerLink="/trazabilidad" [queryParams]="{ vinoId: resultado()!.id }">Historial</a>
+                }
               }
               <button class="btn btn-primary btn-sm" (click)="irADetalle()">Ver ficha</button>
             </div>

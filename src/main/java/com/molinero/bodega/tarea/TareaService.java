@@ -26,4 +26,18 @@ public interface TareaService {
      * 409 si no es de controles, no está pendiente o es de otro recipiente.
      */
     TareaResponse completarControl(Long id, Long barricaId, String referencia);
+
+    /** Crea la regla y su primera tarea (en {@code tarea.fechaProgramada}). */
+    RecurrenciaResponse crearRecurrente(RecurrenciaRequest request);
+
+    List<RecurrenciaResponse> recurrentes();
+
+    /** Al reactivarla, la siguiente tarea va en la primera fecha de su cadencia que no haya pasado. */
+    RecurrenciaResponse activarRecurrente(Long id, boolean activa);
+
+    /**
+     * Genera la siguiente tarea de cada regla activa que no tenga ya una pendiente o en proceso, cada regla en su
+     * transacción. Una regla que no puede generar (el recipiente ya no existe…) se desactiva. Devuelve cuántas creó.
+     */
+    int generarRecurrentes();
 }

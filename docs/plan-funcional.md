@@ -146,15 +146,18 @@ En el resto de la fase 1, "barrica" quiere decir cualquier recipiente.
   - El `TareaScheduler` genera la siguiente `TareaProgramada` de cada regla cuando la anterior se completa o vence (como mucho una pendiente por regla, para no llenar la cola). `tarea_programada.recurrente_id` enlaza las generadas.
 - **Cambio (frontend)**: "Repetir" en el formulario de tarea; listado de reglas con activar y desactivar.
 - **Aceptación**: una regla semanal de controles genera la tarea de la semana siguiente al registrar el análisis de esta.
+- **Hecho (2026-12-18)**: tabla `tarea_recurrente` (migración V11) con la plantilla, `cada_n`, `unidad` y `hasta`; `tarea_programada.recurrente_id`. `POST /api/tareas/recurrentes` crea la regla y su primera tarea; `GET /api/tareas/recurrentes`, `/{id}/activar` y `/desactivar` (el operario también). Cada pasada del planificador genera la siguiente de las reglas sin tareas pendientes ni en proceso, en la primera fecha de su cadencia que no haya pasado (una hecha con retraso no adelanta las siguientes); pasada `hasta`, la regla se para. Cada regla va en su propia transacción y, si falla (recipiente borrado…), se desactiva. Una regla activa impide borrar su recipiente. "Repetir" en el formulario de tarea y tabla "Tareas que se repiten" con Parar y Reanudar.
 
 ### 4.2 Calendario
 
 - Vista mensual y semanal en `/tareas` (alternativa al listado) con las tareas por día y color por estado. Solo frontend, sobre `GET /api/tareas?desde=&hasta=`.
+- **Hecho (2026-12-18)**: selector Lista / Mes / Semana, semanas de lunes a domingo, navegación anterior, Hoy y siguiente, color por estado con leyenda, ↻ en las tareas de una regla. En el móvil la semana se ve en una columna.
 
 ### 4.3 Crianza
 
 - `Vino.mesesCrianza` (objetivo) y aviso en el panel cuando las barricas del vino lo alcanzan (desde `fechaLlenado`).
 - `Barrica`: roble, tostado, año de la barrica y número de usos (cada llenado tras un vaciado suma uno), y ubicación en la nave (zona, fila, altura) para encontrarla.
+- **Hecho (2026-12-18)**: `vino.meses_crianza` y sección "Crianza cumplida" en el panel (recipientes con vino y `fechaLlenado` + meses ≤ hoy, con enlaces a Embotellar y Trasegar). En barrica: `tostado` (`Tostado`), `anio_barrica`, `usos`, `zona`, `fila` y `altura`, con columna Ubicación. El roble ya es el tipo de barrica del catálogo. `llenar` solo reinicia `fechaLlenado` y suma un uso si el recipiente estaba vacío (completar no reinicia la crianza); `recibir` igual.
 
 ---
 
@@ -164,12 +167,14 @@ En el resto de la fase 1, "barrica" quiere decir cualquier recipiente.
 
 - `GET /api/trazabilidad/barrica/{id}` y `/vino/{id}`: línea de tiempo con llenados, trasiegos, rellenos, mermas, tratamientos, análisis y embotellados (de `operacion_bodega`, `analisis` y `movimiento_stock`). Módulo de orquestación `trazabilidad`, como `panel`.
 - Frontend: pestaña "Historial" en la ficha de barrica y de vino.
+- **Hecho (2026-12-18)**: módulo `trazabilidad` (sin tablas) con `GET /api/trazabilidad/barrica/{id}`, `/vino/{id}`, `/vino/{id}/composicion` y `/botella/{id}`. Junta los movimientos del recipiente (alta, llenado, vaciado, limpieza, ajustes, embotellado; los de trasiegos, rellenos, mermas y coupages salen de su operación para no repetirlos), las operaciones, los análisis (marcados si salen fuera de rango), los llenados por tarea y los embotellados del vino. Los análisis solo tienen fecha y cuentan desde el principio del día. En vez de pestaña en la ficha, pantalla "Trazabilidad" (Control) con línea de tiempo y filtro por tipo, enlazada desde la ficha del recipiente y del vino, el listado de botellas y el escáner.
 
 ### 5.2 Ficha de trazabilidad de una botella
 
 - Escanear una botella muestra: lote y viñedo, vino y su composición (coupage), barricas por las que pasó, tratamientos y análisis, fecha de embotellado. Para reclamaciones o una retirada de lote.
 - Requiere guardar en `Botella` la barrica de la que salió (hoy el embotellado la recibe pero no la guarda) y la operación de embotellado.
 - **Aceptación**: desde una botella se llega a todos los tratamientos aplicados a su vino.
+- **Hecho (2026-12-18)**: `botella.barrica_id` (migración V12), que guarda el embotellado; las botellas anteriores y las dadas de alta a mano quedan sin recipiente. La ficha de la botella reúne vino, lote, recipiente, composición (%), recipientes por los que pasó y la historia del vino y, en un coupage, la de los vinos que lo forman (hasta 5 niveles), hasta la fecha de embotellado. El recipiente de una botella no impide borrarlo (como el historial de operaciones). Pendiente: el camino inverso (qué botellas llevan un vino que entró en un coupage) para una retirada de lote.
 
 ---
 
@@ -190,8 +195,8 @@ En el resto de la fase 1, "barrica" quiere decir cualquier recipiente.
 | 1 | Recipientes, trasiego, relleno, merma, coupage, tratamientos | **Hecha** | — |
 | 2 | Análisis con rangos y alertas | **Hecha** | — |
 | 3 | Impresión de códigos | **Hecha** | — |
-| 4 | Recurrencia, calendario, crianza | Medio | Medio |
-| 5 | Trazabilidad | Medio | Medio (bajo tras 1 y 2) |
+| 4 | Recurrencia, calendario, crianza | **Hecha** | — |
+| 5 | Trazabilidad | **Hecha** | — |
 | 6 | Clientes, facturas, costes (6.4 exportar, en cualquier caso) | Según 0.3 | Alto |
 
-Fases 1 y 2 hechas. Siguiente: fase 4 (tareas recurrentes, calendario y crianza) o fase 5 (trazabilidad).
+Fases 1 a 5 hechas. Queda la fase 6 (comercial y costes), según se decida 0.3; 6.4 (exportar a CSV/Excel) vale en cualquier caso.

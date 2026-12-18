@@ -160,7 +160,8 @@ public class BarricaServiceImpl implements BarricaService {
                     "La cantidad a llenar (%s) excede la capacidad de la barrica (%s)"
                             .formatted(cantidad, barrica.getCapacidad()));
         }
-        barrica.setFechaLlenado(LocalDateTime.now());
+        // Completar una barrica que ya tiene ese vino no reinicia la crianza ni cuenta como un uso más.
+        if (barrica.getCantidad().signum() == 0) empezarLlenado(barrica);
         barrica.setVinoId(vinoId);
         cambiar(barrica, cantidad, OrigenMovimiento.de(MotivoMovimiento.LLENADO, referencia));
     }
@@ -183,9 +184,15 @@ public class BarricaServiceImpl implements BarricaService {
         if (vacia) {
             vinoService.findById(vinoId); // EntityNotFoundException (404) si no existe
             barrica.setVinoId(vinoId);
-            barrica.setFechaLlenado(LocalDateTime.now());
+            empezarLlenado(barrica);
         }
         cambiar(barrica, nueva, origen);
+    }
+
+    /** Llenar una barrica vacía: empieza la crianza y suma un uso. */
+    private static void empezarLlenado(Barrica barrica) {
+        barrica.setFechaLlenado(LocalDateTime.now());
+        barrica.setUsos(barrica.getUsos() + 1);
     }
 
     private static String texto(BigDecimal litros) {
@@ -243,7 +250,18 @@ public class BarricaServiceImpl implements BarricaService {
             vinoService.findById(request.vinoId()); // EntityNotFoundException (404) si no existe
         }
         barrica.setVinoId(request.vinoId());
+        barrica.setTostado(request.tostado());
+        barrica.setAnioBarrica(request.anioBarrica());
+        // Sin usos en la petición (app antigua) se conservan los contados.
+        if (request.usos() != null) barrica.setUsos(request.usos());
+        barrica.setZona(vacioANulo(request.zona()));
+        barrica.setFila(vacioANulo(request.fila()));
+        barrica.setAltura(vacioANulo(request.altura()));
         barrica.setCodigoBarras(codigos.reservar(TipoCodigo.BARRICA, barrica.getId(), request.codigoBarras()));
+    }
+
+    private static String vacioANulo(String texto) {
+        return texto == null || texto.isBlank() ? null : texto.strip();
     }
 
     /** Apunta el código de barras de la entidad ya guardada (y con id) en el registro común. */

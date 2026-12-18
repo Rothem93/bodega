@@ -80,7 +80,8 @@ public class EmbotellarServiceImpl implements EmbotellarService {
                 canula.tipoCanulaId(),
                 request.etiquetaDelanteraId(),
                 request.etiquetaTraseraId(),
-                null
+                null,
+                barrica.id()
         );
         return botellaService.create(botellaRequest, origen);
     }

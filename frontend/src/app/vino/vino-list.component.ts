@@ -14,6 +14,7 @@ interface Vino {
   id: number; nombre: string; descripcion: string | null; coste: number;
   tipoUvaId: number | null; tipoVinoId: number | null; loteId: number | null;
   codigoBarras: string | null;
+  mesesCrianza: number | null;
 }
 interface Lote { id: number; codigo: string; anoCosecha: number; }
 
@@ -21,7 +22,7 @@ type VinoForm = Omit<Vino, 'id'>;
 
 const FORM_VACIO: VinoForm = {
   nombre: '', descripcion: null, coste: 0,
-  tipoUvaId: null, tipoVinoId: null, loteId: null, codigoBarras: null
+  tipoUvaId: null, tipoVinoId: null, loteId: null, codigoBarras: null, mesesCrianza: null
 };
 
 @Component({
@@ -77,7 +78,13 @@ const FORM_VACIO: VinoForm = {
           </div>
           <div class="form-group"><label for="vino-descripcion">Descripción</label><textarea id="vino-descripcion" [(ngModel)]="form.descripcion" name="descripcion" rows="2"></textarea></div>
           <!-- Las barricas en las que está el vino se indican en cada barrica (las fija el llenado). -->
-          <div class="form-group"><label for="vino-coste">Coste *</label><input id="vino-coste" type="number" min="0" step="0.01" [(ngModel)]="form.coste" name="coste" required></div>
+          <div class="form-row">
+            <div class="form-group"><label for="vino-coste">Coste *</label><input id="vino-coste" type="number" min="0" step="0.01" [(ngModel)]="form.coste" name="coste" required></div>
+            <div class="form-group"><label for="vino-mesesCrianza">Meses de crianza</label>
+              <input id="vino-mesesCrianza" type="number" min="1" max="240" step="1" [(ngModel)]="form.mesesCrianza" name="mesesCrianza" aria-describedby="vino-mesesCrianza-ayuda">
+              <small id="vino-mesesCrianza-ayuda" style="color:#666">El inicio avisa cuando sus recipientes los cumplen desde que se llenaron.</small>
+            </div>
+          </div>
           <!-- Tipo de uva y de vino se copian a las botellas al embotellar; el lote da la trazabilidad. -->
           <div class="form-row">
             <div class="form-group"><label for="vino-tipoUvaId">Tipo de uva</label>
@@ -99,6 +106,9 @@ const FORM_VACIO: VinoForm = {
               @for (l of lotes(); track l.id) { <option [ngValue]="l.id">{{ l.codigo }} ({{ l.anoCosecha }})</option> }
             </select>
           </div>
+          @if (editing()) {
+            <p style="margin:12px 0 0; font-size:13px"><a routerLink="/trazabilidad" [queryParams]="{ vinoId: editId }" (click)="closeForm()">Historial del vino (trasiegos, tratamientos, análisis, embotellados)</a></p>
+          }
           @if (composicion().length) {
             <section aria-labelledby="vino-composicion-titulo" class="composicion">
               <h4 id="vino-composicion-titulo">Composición (coupage)</h4>

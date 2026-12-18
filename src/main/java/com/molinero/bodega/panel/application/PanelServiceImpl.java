@@ -1,5 +1,7 @@
 package com.molinero.bodega.panel.application;
 
+import com.molinero.bodega.panel.CrianzaCumplida;
+import com.molinero.bodega.vino.VinoService;
 import com.molinero.bodega.barrica.BarricaService;
 import com.molinero.bodega.canula.CanulaService;
 import com.molinero.bodega.codigobarras.TipoCodigo;
@@ -37,12 +39,13 @@ class PanelServiceImpl implements PanelService {
     private final MaterialAuxiliarService materiales;
     private final TareaService tareas;
     private final AnalisisService analisis;
+    private final VinoService vinos;
     private final int diasCaducidad;
     private final int maxTareasError;
 
     PanelServiceImpl(BarricaService barricas, CorchoService corchos, CanulaService canulas, EtiquetaService etiquetas,
                      ProductoEnologicoService productos, MaterialAuxiliarService materiales, TareaService tareas,
-                     AnalisisService analisis,
+                     AnalisisService analisis, VinoService vinos,
                      @Value("${bodega.panel.dias-caducidad:30}") int diasCaducidad,
                      @Value("${bodega.panel.max-tareas-error:20}") int maxTareasError) {
         this.barricas = barricas;
@@ -53,6 +56,7 @@ class PanelServiceImpl implements PanelService {
         this.materiales = materiales;
         this.tareas = tareas;
         this.analisis = analisis;
+        this.vinos = vinos;
         this.diasCaducidad = diasCaducidad;
         this.maxTareasError = maxTareasError;
     }
@@ -66,7 +70,26 @@ class PanelServiceImpl implements PanelService {
                 Pageable.unpaged(Sort.by("fechaProgramada"))).getContent();
         return new PanelResponse(hoy, barricas.findBajoUmbral(), stockBajo(),
                 productos.findCaducados(), productos.findProximosACaducar(diasCaducidad),
-                conError.getContent(), conError.getTotalElements(), pendientes, analisis.ultimosFueraDeRango());
+                conError.getContent(), conError.getTotalElements(), pendientes, analisis.ultimosFueraDeRango(), crianzaCumplida(hoy));
+    }
+
+    /** Recipientes con vino que han cumplido los meses de crianza del vino desde que se llenaron. */
+    private List<CrianzaCumplida> crianzaCumplida(LocalDate hoy) {
+        var resultado = new java.util.ArrayList<CrianzaCumplida>();
+        for (var vino : vinos.findAll(Pageable.unpaged()).getContent()) {
+            if (vino.mesesCrianza() == null) continue;
+            for (var barrica : barricas.findByVinoId(vino.id())) {
+                if (barrica.fechaLlenado() == null || barrica.cantidad().signum() == 0) continue;
+                var llenado = barrica.fechaLlenado().toLocalDate();
+                var cumplida = llenado.plusMonths(vino.mesesCrianza());
+                if (!cumplida.isAfter(hoy)) {
+                    resultado.add(new CrianzaCumplida(barrica.id(), barrica.nombre(), vino.id(), vino.nombre(), llenado,
+                            vino.mesesCrianza(), cumplida));
+                }
+            }
+        }
+        resultado.sort(java.util.Comparator.comparing(CrianzaCumplida::cumplida));
+        return resultado;
     }
 
     /** Materiales en su umbral o por debajo; primero los que tienen menos margen. */

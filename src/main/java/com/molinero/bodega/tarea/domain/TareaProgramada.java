@@ -90,4 +90,8 @@ public class TareaProgramada {
     private String observaciones;
 
     private String errorDetalle;
+
+    /** Regla recurrente que generó la tarea, o nula. */
+    @Column(name = "recurrente_id")
+    private Long recurrenteId;
 }
