@@ -1,5 +1,6 @@
 import { Component, OnInit, signal, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { finalize } from 'rxjs';
 import { RouterLink } from '@angular/router';
 import { CommonModule } from '@angular/common';
 import { SiAdminDirective } from '../auth/si-admin.directive';
@@ -74,7 +75,7 @@ interface Lote {
           <div class="form-group"><label for="lote-observaciones">Observaciones</label><textarea id="lote-observaciones" [(ngModel)]="form.observaciones" name="observaciones" rows="2"></textarea></div>
           @if (errorForm()) { <div class="alert alert-error" role="alert">{{ errorForm() }}</div> }
           <div style="display:flex; gap:8px; margin-top:16px">
-            <button type="submit" class="btn btn-primary">Guardar</button>
+            <button type="submit" class="btn btn-primary" [disabled]="guardando()">{{ guardando() ? 'Guardando…' : 'Guardar' }}</button>
             <button type="button" class="btn btn-secondary" (click)="closeForm()">Cancelar</button>
           </div>
         </form>
@@ -89,6 +90,8 @@ export class LoteListComponent implements OnInit {
   showForm = signal(false);
   /** Error del backend al guardar (validación, código repetido...), mostrado en el formulario. */
   errorForm = signal<string | null>(null);
+  /** Petición de guardar en marcha: el botón se bloquea para no enviarla dos veces. */
+  guardando = signal(false);
   /** Error al eliminar desde el listado, como un 409 por estar en uso. */
   errorListado = signal<string | null>(null);
   editing = signal(false);
@@ -115,8 +118,10 @@ export class LoteListComponent implements OnInit {
   closeForm() { this.showForm.set(false); }
 
   guardar() {
+    if (this.guardando()) return;
+    this.guardando.set(true);
     const obs = this.editing() ? this.api.put<Lote>(`lotes/${this.editId}`, this.form) : this.api.post<Lote>('lotes', this.form);
-    obs.subscribe({ next: () => { this.closeForm(); this.load(this.currentPage()); }, error: err => this.errorForm.set(mensajeError(err, 'No se pudo guardar')) });
+    obs.pipe(finalize(() => this.guardando.set(false))).subscribe({ next: () => { this.closeForm(); this.load(this.currentPage()); }, error: err => this.errorForm.set(mensajeError(err, 'No se pudo guardar')) });
   }
 
   async eliminar(id: number) {

@@ -1,4 +1,5 @@
 import { Component, OnInit, signal, computed } from '@angular/core';
+import { finalize } from 'rxjs';
 import { FormsModule } from '@angular/forms';
 import { CommonModule } from '@angular/common';
 import { ActivatedRoute, RouterLink } from '@angular/router';
@@ -131,8 +132,8 @@ interface Opciones {
                     <input id="embotellar-cantidadBotellas" type="number" [(ngModel)]="cantidadBotellas" [max]="maxEfectivo()!" min="1" style="max-width:150px">
                   </div>
                   <div class="form-group">
-                    <button class="btn btn-primary" [disabled]="!puedeEmbotellar()" (click)="embotellar()" style="margin-bottom:2px">
-                      Embotellar ahora
+                    <button class="btn btn-primary" [disabled]="enviando() !== null || !puedeEmbotellar()" (click)="embotellar()" style="margin-bottom:2px">
+                      {{ enviando() === 'embotellar' ? 'Embotellando…' : 'Embotellar ahora' }}
                     </button>
                   </div>
                 </div>
@@ -143,8 +144,8 @@ interface Opciones {
                     <input id="embotellar-fechaProgramada" type="datetime-local" [(ngModel)]="fechaProgramada" style="max-width:220px">
                   </div>
                   <div class="form-group">
-                    <button class="btn btn-secondary" [disabled]="!puedeEmbotellar() || !fechaProgramada" (click)="programar()" style="margin-bottom:2px">
-                      Programar
+                    <button class="btn btn-secondary" [disabled]="enviando() !== null || !puedeEmbotellar() || !fechaProgramada" (click)="programar()" style="margin-bottom:2px">
+                      {{ enviando() === 'programar' ? 'Programando…' : 'Programar' }}
                     </button>
                   </div>
                 </div>
@@ -181,6 +182,8 @@ export class EmbotellarComponent implements OnInit {
   programada = signal<{ cantidadBotellas: number; fechaProgramada: string } | null>(null);
   fechaProgramada: string | null = null;
   error = signal<string | null>(null);
+  /** Petición en marcha: bloquea los dos botones, que gastan el mismo vino y los mismos materiales. */
+  readonly enviando = signal<'embotellar' | 'programar' | null>(null);
 
   vinoSeleccionado: number | null = null;
   barricaSeleccionada: OpcionBarrica | null = null;
@@ -258,6 +261,8 @@ export class EmbotellarComponent implements OnInit {
   }
 
   embotellar() {
+    if (this.enviando()) return;
+    this.enviando.set('embotellar');
     const body = {
       vinoId: this.vinoSeleccionado,
       barricaId: this.barricaSeleccionada!.barrica.id,
@@ -270,7 +275,7 @@ export class EmbotellarComponent implements OnInit {
       litrosPorBotella: this.tamanoSeleccionado!.litrosPorBotella
     };
     this.error.set(null);
-    this.api.post<any>('acciones/embotellar', body).subscribe({
+    this.api.post<any>('acciones/embotellar', body).pipe(finalize(() => this.enviando.set(null))).subscribe({
       next: res => {
         // Recargar opciones para ver stocks actualizados; el resultado se fija después porque la recarga lo limpia.
         this.cargarOpciones(this.vinoSeleccionado);
@@ -286,6 +291,8 @@ export class EmbotellarComponent implements OnInit {
 
   /** Crea una tarea EMBOTELLADO con lo elegido; el planificador la ejecuta a su hora. */
   programar() {
+    if (this.enviando()) return;
+    this.enviando.set('programar');
     const body = {
       tipo: 'EMBOTELLADO',
       fechaProgramada: this.fechaProgramada,
@@ -299,8 +306,13 @@ export class EmbotellarComponent implements OnInit {
       etiquetaTraseraId: this.etiquetaTraseraId
     };
     this.error.set(null);
-    this.api.post<{ cantidadBotellas: number; fechaProgramada: string }>('tareas', body).subscribe({
-      next: t => { this.resultado.set(null); this.programada.set(t); },
+    this.api.post<{ cantidadBotellas: number; fechaProgramada: string }>('tareas', body).pipe(finalize(() => this.enviando.set(null))).subscribe({
+      next: t => {
+        // Se vacía la selección para que otra pulsación no programe el mismo embotellado dos veces.
+        this.resetSeleccion();
+        this.fechaProgramada = null;
+        this.programada.set(t);
+      },
       error: err => { this.programada.set(null); this.error.set(mensajeError(err, 'No se pudo programar el embotellado')); }
     });
   }

@@ -1,5 +1,6 @@
 import { Component, OnInit, signal, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { finalize } from 'rxjs';
 import { CommonModule } from '@angular/common';
 import { SiAdminDirective } from '../auth/si-admin.directive';
 import { ActivatedRoute, Router } from '@angular/router';
@@ -28,7 +29,7 @@ interface Catalogo { ruta: string; nombre: string; }
       @if (ruta()) {
         <form ngNativeValidate *siAdmin (ngSubmit)="crear()" style="display:flex; gap:8px; margin-bottom:12px">
           <input [(ngModel)]="nuevo" name="nuevo" placeholder="Nuevo tipo…" maxlength="255">
-          <button type="submit" class="btn btn-primary" [disabled]="!nuevo.trim()" style="white-space:nowrap">Añadir</button>
+          <button type="submit" class="btn btn-primary" [disabled]="guardando() || !nuevo.trim()" style="white-space:nowrap">Añadir</button>
         </form>
 
         @if (aviso()) { <div class="alert alert-success" role="status">{{ aviso() }}</div> }
@@ -50,7 +51,7 @@ interface Catalogo { ruta: string; nombre: string; }
                 </td>
                 <td style="white-space:nowrap">
                   @if (editandoId() === t.id) {
-                    <button class="btn btn-primary btn-sm" (click)="renombrar(t)" [disabled]="!nombreEditado.trim()">Guardar</button>
+                    <button class="btn btn-primary btn-sm" (click)="renombrar(t)" [disabled]="guardando() || !nombreEditado.trim()">Guardar</button>
                     <button class="btn btn-secondary btn-sm" (click)="editandoId.set(null)" style="margin-left:4px">Cancelar</button>
                   } @else {
                     <button *siAdmin class="btn btn-secondary btn-sm" (click)="editar(t)">Renombrar</button>
@@ -83,6 +84,7 @@ export class CatalogoComponent implements OnInit {
   editandoId = signal<number | null>(null);
   aviso = signal<string | null>(null);
   error = signal<string | null>(null);
+  readonly guardando = signal(false);
   nuevo = '';
   nombreEditado = '';
 
@@ -121,7 +123,9 @@ export class CatalogoComponent implements OnInit {
 
   crear() {
     const nombre = this.nuevo.trim();
-    this.api.post<Opcion>(`catalogo/${this.ruta()}`, { nombre }).subscribe({
+    if (!nombre || this.guardando()) return;
+    this.guardando.set(true);
+    this.api.post<Opcion>(`catalogo/${this.ruta()}`, { nombre }).pipe(finalize(() => this.guardando.set(false))).subscribe({
       next: t => { this.nuevo = ''; this.cambiado(`Añadido '${t.nombre}'.`); },
       error: err => this.error.set(mensajeError(err))
     });
@@ -134,8 +138,9 @@ export class CatalogoComponent implements OnInit {
 
   renombrar(t: Opcion) {
     const nombre = this.nombreEditado.trim();
-    if (!nombre) return;
-    this.api.put<Opcion>(`catalogo/${this.ruta()}/${t.id}`, { nombre }).subscribe({
+    if (!nombre || this.guardando()) return;
+    this.guardando.set(true);
+    this.api.put<Opcion>(`catalogo/${this.ruta()}/${t.id}`, { nombre }).pipe(finalize(() => this.guardando.set(false))).subscribe({
       next: r => { this.editandoId.set(null); this.cambiado(`'${t.nombre}' ahora se llama '${r.nombre}'.`); },
       error: err => this.error.set(mensajeError(err))
     });

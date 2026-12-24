@@ -247,7 +247,7 @@ function hoy(): string { return new Date().toLocaleDateString('sv'); }
           </div>
           @if (errorRango()) { <div class="alert alert-error" role="alert">{{ errorRango() }}</div> }
           <div class="botones">
-            <button type="submit" class="btn btn-primary">Guardar</button>
+            <button type="submit" class="btn btn-primary" [disabled]="guardando()">{{ guardando() ? 'Guardando…' : 'Guardar' }}</button>
             <button type="button" class="btn btn-secondary" (click)="rangoAbierto.set(false)">Cancelar</button>
           </div>
         </form>
@@ -479,15 +479,17 @@ export class AnalisisComponent implements OnInit {
   }
 
   guardarRango() {
+    this.guardando.set(true);
     const peticion = this.rangoId ? this.api.put<Rango>(`analisis/rangos/${this.rangoId}`, this.rango)
       : this.api.post<Rango>('analisis/rangos', this.rango);
     peticion.subscribe({
       next: () => {
+        this.guardando.set(false);
         this.rangoAbierto.set(false);
         this.api.get<Rango[]>('analisis/rangos').subscribe(r => this.rangos.set(r));
         this.cargar(this.pagina());
       },
-      error: err => this.errorRango.set(mensajeError(err, 'No se pudo guardar el rango')),
+      error: err => { this.guardando.set(false); this.errorRango.set(mensajeError(err, 'No se pudo guardar el rango')); },
     });
   }
 

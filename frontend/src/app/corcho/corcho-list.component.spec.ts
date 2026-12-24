@@ -51,6 +51,21 @@ describe('CorchoListComponent: errores del backend', () => {
     expect(texto()).toContain("El código de barras 'C-1' ya está en uso");
   });
 
+  it('mientras guarda, el botón se bloquea y otra pulsación no crea otra ficha; si falla, se puede reintentar', () => {
+    const boton = () => (harness.routeNativeElement as HTMLElement).querySelector('button[type=submit]') as HTMLButtonElement;
+    componente.openForm();
+    componente.form.nombre = 'Doble';
+    componente.guardar();
+    componente.guardar();
+    harness.detectChanges();
+    expect(boton().disabled).toBe(true);
+    expect(boton().textContent).toContain('Guardando…');
+
+    http.expectOne({ method: 'POST', url: '/api/corchos' }).flush({ detail: 'Fallo' }, { status: 409, statusText: 'Conflict' });
+    harness.detectChanges();
+    expect(boton().disabled).toBe(false);
+  });
+
   it('los errores de validación se listan campo a campo', () => {
     componente.openForm();
     componente.guardar();

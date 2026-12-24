@@ -54,6 +54,24 @@ describe('ApiService', () => {
     expect(http.expectOne('/api/corchos/3').request.headers.has('If-Match')).toBe(false);
   });
 
+  it('una escritura idéntica a otra en marcha no se envía dos veces; terminada la primera, sí', () => {
+    const respuestas: unknown[] = [];
+    const crear = (nombre: string) => api.post('corchos', { nombre }).subscribe({ next: r => respuestas.push(r), error: () => respuestas.push('error') });
+    crear('a');
+    crear('a');
+    crear('b');
+    const [a, b, ...resto] = http.match('/api/corchos');
+    expect(resto).toHaveLength(0);
+    a.flush({ id: 1 });
+    b.flush(null, { status: 500, statusText: 'Error' });
+    expect(respuestas).toEqual([{ id: 1 }, { id: 1 }, 'error']);
+
+    // También tras un fallo se puede reintentar.
+    crear('a');
+    crear('b');
+    expect(http.match('/api/corchos')).toHaveLength(2);
+  });
+
   it('escanear codifica el código en la URL', () => {
     api.escanear('BOT 1/2').subscribe();
     http.expectOne('/api/escaneo/BOT%201%2F2').flush({ tipo: 'botella', id: 1, nombre: 'x', detalle: {} });
