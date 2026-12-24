@@ -11,7 +11,7 @@ export const authGuard: CanActivateFn = () => {
   return false;
 };
 
-/** Pantallas solo de administración (usuarios): un operario vuelve al inicio. El backend da 403 igualmente. */
+/** Pantallas solo de administración (usuarios, embotellar, imprimir códigos): un operario vuelve al inicio. El backend da 403 igualmente. */
 export const adminGuard: CanActivateFn = () => {
   const auth = inject(AuthService);
   if (auth.esAdmin()) return true;

@@ -2,6 +2,7 @@ import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { DatePipe } from '@angular/common';
 import { ActivatedRoute, Router } from '@angular/router';
+import { AuthService } from '../auth/auth.service';
 import { ApiService, Page, mensajeError } from '../shared/api.service';
 import { CampoValidadoDirective } from '../shared/campo-validado.directive';
 import { ConfirmacionService } from '../shared/confirmacion.service';
@@ -63,7 +64,7 @@ function hoy(): string { return new Date().toLocaleDateString('sv'); }
     <div class="card">
       <div class="cabecera">
         <h2>Análisis</h2>
-        <button class="btn btn-primary" data-guia="analisis-nuevo" (click)="nuevo()">+ Nuevo análisis</button>
+        <button *siAdmin class="btn btn-primary" data-guia="analisis-nuevo" (click)="nuevo()">+ Nuevo análisis</button>
       </div>
       <div class="form-group filtro" data-guia="analisis-filtro">
         <label for="analisis-filtro">Recipiente</label>
@@ -287,6 +288,7 @@ export class AnalisisComponent implements OnInit {
   private readonly api = inject(ApiService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
+  private readonly auth = inject(AuthService);
   private readonly confirmacion = inject(ConfirmacionService);
 
   readonly items = signal<Analisis[]>([]);
@@ -352,7 +354,7 @@ export class AnalisisComponent implements OnInit {
     this.api.getPage<Vino>('vinos', 0, 500).subscribe(p => this.vinos.set(p.content));
     this.api.get<Rango[]>('analisis/rangos').subscribe(r => this.rangos.set(r));
     this.cargar(0);
-    if (q.get('nueva')) {
+    if (q.get('nueva') && this.auth.esAdmin()) {
       this.nuevo(barrica, Number(q.get('tareaId')) || null);
       this.router.navigate([], { queryParams: { nueva: null, tareaId: null }, queryParamsHandling: 'merge', replaceUrl: true });
     }

@@ -2,6 +2,7 @@ import { Component, WritableSignal, computed, inject, signal } from '@angular/co
 import { FormsModule } from '@angular/forms';
 import { DatePipe } from '@angular/common';
 import { ActivatedRoute } from '@angular/router';
+import { SiAdminDirective } from '../auth/si-admin.directive';
 import { ApiService, Page, mensajeError } from '../shared/api.service';
 import { CampoValidadoDirective } from '../shared/campo-validado.directive';
 import { ConfirmacionService } from '../shared/confirmacion.service';
@@ -38,9 +39,9 @@ export function sumarLitros(valores: (number | null)[]): number {
 @Component({
   selector: 'app-operacion',
   standalone: true,
-  imports: [CampoValidadoDirective, DatePipe, FormsModule],
+  imports: [CampoValidadoDirective, DatePipe, FormsModule, SiAdminDirective],
   template: `
-    <div class="card">
+    <div class="card" *siAdmin>
       <h2>Operaciones de bodega</h2>
       <div class="chips" role="group" aria-label="Operación" data-guia="operaciones-modos">
         @for (m of modos; track m.valor) {

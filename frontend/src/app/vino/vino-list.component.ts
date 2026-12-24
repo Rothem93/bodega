@@ -34,7 +34,7 @@ const FORM_VACIO: VinoForm = {
       <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px">
         <h2>Vinos</h2>
         <div class="cabecera-acciones">
-          <a class="btn btn-secondary" routerLink="/codigos" [queryParams]="{ tipo: 'vino' }">Imprimir códigos</a>
+          <a *siAdmin class="btn btn-secondary" routerLink="/codigos" [queryParams]="{ tipo: 'vino' }">Imprimir códigos</a>
           <button *siAdmin class="btn btn-primary" (click)="openForm()">+ Nuevo Vino</button>
         </div>
       </div>
@@ -69,7 +69,7 @@ const FORM_VACIO: VinoForm = {
     </div>
 
     @if (showForm()) {
-      <app-ficha-modal (cerrar)="closeForm()">
+      <app-ficha-modal editaSoloAdmin (cerrar)="closeForm()">
         <h3>{{ editing() ? 'Editar' : 'Nuevo' }} Vino</h3>
         <form ngNativeValidate (ngSubmit)="guardar()">
           <div class="form-row">

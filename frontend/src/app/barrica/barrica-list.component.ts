@@ -51,7 +51,7 @@ interface OperacionFicha {
       <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px">
         <h2>Recipientes</h2>
         <div class="cabecera-acciones">
-          <a class="btn btn-secondary" routerLink="/codigos" [queryParams]="{ tipo: 'barrica' }">Imprimir códigos</a>
+          <a *siAdmin class="btn btn-secondary" routerLink="/codigos" [queryParams]="{ tipo: 'barrica' }">Imprimir códigos</a>
           <button *siAdmin class="btn btn-primary" (click)="openForm()">+ Nuevo recipiente</button>
         </div>
       </div>
@@ -107,7 +107,7 @@ interface OperacionFicha {
     </div>
 
     @if (showForm()) {
-      <app-ficha-modal (cerrar)="closeForm()">
+      <app-ficha-modal editaSoloAdmin (cerrar)="closeForm()">
         <h3>{{ editing() ? 'Editar' : 'Nuevo' }} recipiente</h3>
         <form ngNativeValidate (ngSubmit)="guardar()">
           <div class="form-row">

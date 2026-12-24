@@ -9,7 +9,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
-/** Código generado para las fichas de este módulo que no tienen (impresión de etiquetas). */
+/** Código generado para las fichas de este módulo que no tienen (impresión de etiquetas) y código del paquete al recibirlo. */
 @Component
 @RequiredArgsConstructor
 class CodigoCanula implements AsignadorCodigo {
@@ -26,6 +26,17 @@ class CodigoCanula implements AsignadorCodigo {
                 .orElseThrow(() -> new EntityNotFoundException("Cánula no encontrada: " + id));
         return codigos.asegurar(TipoCodigo.CANULA, id, entidad.getCodigoBarras(), codigo -> {
             entidad.setCodigoBarras(codigo);
+            repository.saveAndFlush(entidad);
+        });
+    }
+
+    @Override
+    @Transactional
+    public void asociarCodigo(Long id, String codigo) {
+        var entidad = repository.findById(id)
+                .orElseThrow(() -> new EntityNotFoundException("Cánula no encontrada: " + id));
+        codigos.asociar(TipoCodigo.CANULA, id, entidad.getCodigoBarras(), codigo, nuevo -> {
+            entidad.setCodigoBarras(nuevo);
             repository.saveAndFlush(entidad);
         });
     }

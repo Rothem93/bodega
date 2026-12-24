@@ -3,6 +3,7 @@ import { FormsModule } from '@angular/forms';
 import { CommonModule } from '@angular/common';
 import { SiAdminDirective } from '../auth/si-admin.directive';
 import { ActivatedRoute, Router } from '@angular/router';
+import { AuthService } from '../auth/auth.service';
 import { ApiService, Page, mensajeError } from '../shared/api.service';
 import { FichaModalComponent } from '../shared/ficha-modal.component';
 import { ConfirmacionService } from '../shared/confirmacion.service';
@@ -30,7 +31,7 @@ const FORM_VACIO: VentaForm = { botellaId: null, cantidad: 1, precioUnitario: nu
         <h2>Ventas</h2>
         <div style="display:flex; gap:8px">
           <button class="btn btn-secondary" (click)="exportar()" [disabled]="exportando()" title="CSV para Excel con las fechas elegidas">{{ exportando() ? 'Generando…' : 'Exportar CSV' }}</button>
-          <button class="btn btn-primary" (click)="openForm()">+ Nueva Venta</button>
+          <button *siAdmin class="btn btn-primary" (click)="openForm()">+ Nueva Venta</button>
         </div>
       </div>
 
@@ -167,6 +168,7 @@ export class VentaListComponent implements OnInit {
   errorForm = signal<string | null>(null);
   form: VentaForm = { ...FORM_VACIO };
 
+  private readonly auth = inject(AuthService);
   private readonly confirmacion = inject(ConfirmacionService);
   constructor(private api: ApiService, private route: ActivatedRoute, private router: Router) {}
 
@@ -178,7 +180,7 @@ export class VentaListComponent implements OnInit {
     this.cargarBotellas();
     this.api.getPage<Vino>('vinos', 0, 1000).subscribe(p => this.vinos.set(p.content));
     this.filtrar();
-    if (params.get('nueva')) {
+    if (params.get('nueva') && this.auth.esAdmin()) {
       this.openForm(botellaId);
       this.router.navigate([], { queryParams: { nueva: null }, queryParamsHandling: 'merge', replaceUrl: true });
     }

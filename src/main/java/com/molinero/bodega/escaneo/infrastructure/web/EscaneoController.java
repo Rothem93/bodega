@@ -1,6 +1,7 @@
 package com.molinero.bodega.escaneo.infrastructure.web;
 
 import com.molinero.bodega.codigobarras.CodigoBarrasService;
+import com.molinero.bodega.escaneo.AsociarCodigoRequest;
 import com.molinero.bodega.escaneo.EscaneoResponse;
 import com.molinero.bodega.escaneo.EtiquetaCodigoResponse;
 import com.molinero.bodega.escaneo.EtiquetasCodigoRequest;
@@ -41,5 +42,12 @@ public class EscaneoController {
     @PostMapping("/etiquetas")
     public List<EtiquetaCodigoResponse> etiquetas(@Valid @RequestBody EtiquetasCodigoRequest request) {
         return etiquetasCodigo.preparar(request.tipo(), request.ids());
+    }
+
+    /** Recepción de un paquete cuyo material ya tiene ficha sin código. 409 si la ficha o el código ya están asignados. */
+    @PostMapping("/asociar")
+    public EscaneoResponse asociar(@Valid @RequestBody AsociarCodigoRequest request) {
+        etiquetasCodigo.asociar(request.tipo(), request.entidadId(), request.codigo());
+        return resolutor.resolver(request.tipo(), request.entidadId());
     }
 }

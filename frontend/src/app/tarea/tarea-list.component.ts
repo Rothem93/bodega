@@ -3,6 +3,8 @@ import { FormsModule } from '@angular/forms';
 import { Observable } from 'rxjs';
 import { CommonModule } from '@angular/common';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { AuthService } from '../auth/auth.service';
+import { SiAdminDirective } from '../auth/si-admin.directive';
 import { ApiService, Page, mensajeError } from '../shared/api.service';
 import { FichaModalComponent } from '../shared/ficha-modal.component';
 import { ConfirmacionService } from '../shared/confirmacion.service';
@@ -69,14 +71,14 @@ function ahoraLocal(): string {
 @Component({
   selector: 'app-tarea-list',
   standalone: true,
-  imports: [CampoValidadoDirective, FichaModalComponent, FormsModule, CommonModule, RouterLink],
+  imports: [CampoValidadoDirective, FichaModalComponent, FormsModule, CommonModule, RouterLink, SiAdminDirective],
   template: `
     <div class="card">
       <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px; gap:8px">
         <h2>Tareas programadas</h2>
         <div style="display:flex; gap:8px">
           <button class="btn btn-secondary" (click)="load(currentPage())" title="El planificador ejecuta las pendientes cada minuto">Actualizar</button>
-          <button class="btn btn-primary" data-guia="tareas-nueva" (click)="openForm()">+ Programar tarea</button>
+          <button *siAdmin class="btn btn-primary" data-guia="tareas-nueva" (click)="openForm()">+ Programar tarea</button>
         </div>
       </div>
 
@@ -153,7 +155,7 @@ function ahoraLocal(): string {
               </td>
               <td>{{ t.fechaEjecucion ? (t.fechaEjecucion | date:'dd/MM/yyyy HH:mm') : '-' }}</td>
               <td style="white-space:nowrap">
-                @if (t.estado === 'PENDIENTE') {
+                @if (t.estado === 'PENDIENTE' && auth.esAdmin()) {
                   @if (t.tipo === 'QUIMICOS_CONTROLES') {
                     <a class="btn btn-success btn-sm" routerLink="/analisis" [queryParams]="{ nueva: 1, barricaId: t.barricaId, tareaId: t.id }" style="text-decoration:none">Registrar resultado</a>
                   } @else {
@@ -193,7 +195,7 @@ function ahoraLocal(): string {
                 <td>{{ r.hasta ? (r.hasta | date:'dd/MM/yyyy') : 'Sin fin' }}</td>
                 <td><span class="badge" [class.badge-COMPLETADA]="r.activa" [class.badge-CANCELADA]="!r.activa">{{ r.activa ? 'Activa' : 'Parada' }}</span></td>
                 <td>
-                  <button class="btn btn-secondary btn-sm" (click)="activar(r, !r.activa)" [disabled]="ocupadaRegla() === r.id">{{ r.activa ? 'Parar' : 'Reanudar' }}</button>
+                  <button *siAdmin class="btn btn-secondary btn-sm" (click)="activar(r, !r.activa)" [disabled]="ocupadaRegla() === r.id">{{ r.activa ? 'Parar' : 'Reanudar' }}</button>
                 </td>
               </tr>
             }
@@ -405,6 +407,7 @@ export class TareaListComponent implements OnInit {
   errorForm = signal<string | null>(null);
   form: TareaForm = this.formVacio();
 
+  readonly auth = inject(AuthService);
   private readonly confirmacion = inject(ConfirmacionService);
   constructor(private api: ApiService, private route: ActivatedRoute, private router: Router) {}
 
@@ -414,7 +417,7 @@ export class TareaListComponent implements OnInit {
     if (estado && ESTADOS.includes(estado)) this.estado = estado;
     // ?nueva=1&barricaId=N (desde el escáner) abre el alta con la barrica elegida.
     const params = this.route.snapshot.queryParamMap;
-    if (params.get('nueva')) {
+    if (params.get('nueva') && this.auth.esAdmin()) {
       this.openForm();
       this.form.barricaId = Number(params.get('barricaId')) || null;
       this.router.navigate([], { queryParams: { nueva: null, barricaId: null }, queryParamsHandling: 'merge', replaceUrl: true });

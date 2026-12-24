@@ -11,7 +11,7 @@ type Modo = 'nuevo' | 'editar' | 'password';
 interface UsuarioForm { username: string; nombre: string | null; rol: Rol; activo: boolean; password: string; }
 
 const ROLES: { valor: Rol; nombre: string; descripcion: string }[] = [
-  { valor: 'OPERARIO', nombre: 'Operario', descripcion: 'Consulta, escanea, embotella, vende, da entradas y ajustes de stock y gestiona tareas.' },
+  { valor: 'OPERARIO', nombre: 'Operario', descripcion: 'Solo recibe materiales: da entrada, da de alta los nuevos y asocia códigos. El resto lo consulta sin poder cambiarlo.' },
   { valor: 'ADMIN', nombre: 'Administrador', descripcion: 'Todo, incluidas fichas, catálogo, borrados y usuarios.' },
 ];
 

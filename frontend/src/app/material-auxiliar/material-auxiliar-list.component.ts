@@ -24,7 +24,7 @@ interface MaterialAuxiliar {
       <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px">
         <h2>Materiales Auxiliares</h2>
         <div class="cabecera-acciones">
-          <a class="btn btn-secondary" routerLink="/codigos" [queryParams]="{ tipo: 'material_auxiliar' }">Imprimir códigos</a>
+          <a *siAdmin class="btn btn-secondary" routerLink="/codigos" [queryParams]="{ tipo: 'material_auxiliar' }">Imprimir códigos</a>
           <button *siAdmin class="btn btn-primary" (click)="openForm()">+ Nuevo Material</button>
         </div>
       </div>
@@ -58,7 +58,7 @@ interface MaterialAuxiliar {
     </div>
 
     @if (showForm()) {
-      <app-ficha-modal (cerrar)="closeForm()">
+      <app-ficha-modal editaSoloAdmin (cerrar)="closeForm()">
         <h3>{{ editing() ? 'Editar' : 'Nuevo' }} Material Auxiliar</h3>
         <form ngNativeValidate (ngSubmit)="guardar()">
           <div class="form-row">

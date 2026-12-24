@@ -24,7 +24,7 @@ interface Corcho {
       <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px">
         <h2>Corchos</h2>
         <div class="cabecera-acciones">
-          <a class="btn btn-secondary" routerLink="/codigos" [queryParams]="{ tipo: 'corcho' }">Imprimir códigos</a>
+          <a *siAdmin class="btn btn-secondary" routerLink="/codigos" [queryParams]="{ tipo: 'corcho' }">Imprimir códigos</a>
           <button *siAdmin class="btn btn-primary" (click)="openForm()">+ Nuevo Corcho</button>
         </div>
       </div>
@@ -58,7 +58,7 @@ interface Corcho {
     </div>
 
     @if (showForm()) {
-      <app-ficha-modal (cerrar)="closeForm()">
+      <app-ficha-modal editaSoloAdmin (cerrar)="closeForm()">
         <h3>{{ editing() ? 'Editar' : 'Nuevo' }} Corcho</h3>
         <form ngNativeValidate (ngSubmit)="guardar()">
           <div class="form-row">

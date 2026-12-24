@@ -1,6 +1,7 @@
 package com.molinero.bodega.movimiento.infrastructure.web;
 
 import com.molinero.bodega.movimiento.*;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
@@ -10,6 +11,7 @@ import org.springframework.data.web.PageableDefault;
 import org.springframework.data.web.SortDefault;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.web.bind.annotation.*;
 
 import java.time.LocalDate;
@@ -36,7 +38,11 @@ public class MovimientoController {
 
     @PostMapping("/entrada")
     @ResponseStatus(HttpStatus.CREATED)
-    public MovimientoResponse entrada(@Valid @RequestBody EntradaStockRequest request) {
+    public MovimientoResponse entrada(@Valid @RequestBody EntradaStockRequest request, HttpServletRequest http) {
+        // El operario solo recibe materiales. SecurityConfig decide por ruta y no ve el tipo, que va en el cuerpo.
+        if (!request.tipo().esMaterial() && !http.isUserInRole("ADMIN")) {
+            throw new AccessDeniedException("Solo un administrador puede dar entrada a " + request.tipo().descripcion());
+        }
         return movimientoService.entrada(request);
     }
 

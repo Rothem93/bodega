@@ -26,4 +26,7 @@ public enum TipoStock {
 
     /** La barrica (litros) y el producto enológico (g, kg, ml, l…) admiten decimales; el resto, unidades enteras. */
     public boolean unidadesEnteras() { return unidadesEnteras; }
+
+    /** Material que se recibe por paquetes; no lo son el vino en recipientes ni las botellas. */
+    public boolean esMaterial() { return this != BARRICA && this != BOTELLA; }
 }

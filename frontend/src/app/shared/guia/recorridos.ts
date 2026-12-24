@@ -50,7 +50,7 @@ export const RECORRIDO_GENERAL: Recorrido = {
     },
     {
       titulo: 'Accesos rápidos',
-      texto: 'Abajo tienes siempre a mano Inicio, Tareas, Escanear y Ventas. "Más" abre el resto de secciones.',
+      texto: 'Abajo tienes siempre a mano lo que más usas. "Más" abre el resto de secciones.',
       claves: ['tabbar'],
     },
     {
@@ -60,7 +60,7 @@ export const RECORRIDO_GENERAL: Recorrido = {
     },
     {
       titulo: 'Tu cuenta',
-      texto: 'Desde aquí cambias tu contraseña. Lo que puedes hacer depende de tu rol: el operario trabaja el día a día y el administrador además configura fichas, catálogo y usuarios.',
+      texto: 'Desde aquí cambias tu contraseña. Lo que puedes hacer depende de tu rol: el operario recibe materiales y consulta el resto; el administrador lo hace todo.',
       claves: ['cuenta-lateral', 'cuenta-movil'],
     },
   ],
@@ -73,7 +73,16 @@ export const RECORRIDOS: Recorrido[] = [
     nombre: 'Escáner',
     pasos: [
       { titulo: 'Abrir la cámara', texto: 'Enfoca el código de barras y la aplicación lo reconoce sola. La primera vez el navegador te pedirá permiso para usar la cámara.', claves: ['scanner-camara'] },
-      { titulo: 'Código manual', texto: 'También puedes escribir el código o leerlo con un lector USB. Al encontrarlo verás qué es y las acciones rápidas: llenar, trasegar, vender, dar entrada…', claves: ['scanner-manual'] },
+      { titulo: 'Código manual', texto: 'También puedes escribir el código o leerlo con un lector USB. Al encontrarlo verás qué es y lo que puedes hacer con ello.', claves: ['scanner-manual'] },
+    ],
+  },
+  {
+    ruta: 'recepcion',
+    nombre: 'Recepción de materiales',
+    pasos: [
+      { titulo: 'Albarán o proveedor', texto: 'Escríbelo una vez y se apunta en todos los paquetes que recibas a continuación.', claves: ['recepcion-referencia'] },
+      { titulo: 'Escanea el paquete', texto: 'Si el código ya es de un material, solo tendrás que decir cuánto entra. Si es nuevo, rellenas su ficha; y si el material ya existía sin código, se lo asocias.', claves: ['recepcion-camara'] },
+      { titulo: 'Sin cámara', texto: 'Escribe el código o usa un lector USB.', claves: ['recepcion-manual'] },
     ],
   },
   {

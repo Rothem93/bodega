@@ -72,10 +72,17 @@ import { GuiaService } from '../shared/guia/guia.service';
         </span>
         <span>Escanear</span>
       </a>
-      <a routerLink="/ventas" routerLinkActive="activo" ariaCurrentWhenActive="page" (click)="cerrarMas()">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h2l2.4 11.2a1 1 0 0 0 1 .8h8.9a1 1 0 0 0 1-.8L20 8H6M9 20h.01M17 20h.01"/></svg>
-        <span>Ventas</span>
-      </a>
+      @if (auth.esAdmin()) {
+        <a routerLink="/ventas" routerLinkActive="activo" ariaCurrentWhenActive="page" (click)="cerrarMas()">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h2l2.4 11.2a1 1 0 0 0 1 .8h8.9a1 1 0 0 0 1-.8L20 8H6M9 20h.01M17 20h.01"/></svg>
+          <span>Ventas</span>
+        </a>
+      } @else {
+        <a routerLink="/recepcion" routerLinkActive="activo" ariaCurrentWhenActive="page" (click)="cerrarMas()">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9zM4 7.5l8 4.5 8-4.5M12 12v9"/></svg>
+          <span>Recepción</span>
+        </a>
+      }
       <button type="button" [class.activo]="masAbierto()" (click)="masAbierto.set(!masAbierto())"
               [attr.aria-expanded]="masAbierto()" aria-controls="panel-mas" data-guia="tab-mas">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>

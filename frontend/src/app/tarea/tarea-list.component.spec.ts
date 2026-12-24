@@ -16,6 +16,8 @@ const PENDIENTE = {
 };
 
 describe('TareaListComponent', () => {
+  beforeEach(() => localStorage.setItem('bodega_usuario', JSON.stringify({ username: 'admin', nombre: null, rol: 'ADMIN' })));
+  afterEach(() => localStorage.clear());
   let http: HttpTestingController;
   let harness: RouterTestingHarness;
   let componente: TareaListComponent;

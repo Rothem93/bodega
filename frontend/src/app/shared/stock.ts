@@ -37,6 +37,14 @@ export function infoStock(tipo: string | null | undefined): InfoStock | undefine
   return TIPOS_STOCK.find(t => t.tipo === tipo);
 }
 
+/** Materiales que se reciben por paquetes en /recepcion; el operario puede crear su ficha si es nueva. */
+export const TIPOS_MATERIAL: TipoStock[] = ['CORCHO', 'CANULA', 'ETIQUETA', 'PRODUCTO_ENOLOGICO', 'MATERIAL_AUXILIAR'];
+
+/** {@code tipo}: el del escaneo (minúsculas) o el de `TipoStock`. */
+export function esMaterial(tipo: string | null | undefined): boolean {
+  return TIPOS_MATERIAL.includes((tipo ?? '').toUpperCase() as TipoStock);
+}
+
 export const MOTIVOS: Record<string, string> = {
   SALDO_INICIAL: 'Saldo inicial', ALTA: 'Alta', EDICION: 'Edición de la ficha', ENTRADA: 'Entrada',
   AJUSTE: 'Ajuste de inventario', EMBOTELLADO: 'Embotellado', VENTA: 'Venta', VENTA_ANULADA: 'Venta anulada',

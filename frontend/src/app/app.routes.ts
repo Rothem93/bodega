@@ -11,6 +11,7 @@ export const routes: Routes = [
       { path: '', redirectTo: 'panel', pathMatch: 'full' },
       { path: 'panel', loadComponent: () => import('./panel/panel.component').then(m => m.PanelComponent) },
       { path: 'scanner', loadComponent: () => import('./scanner/scanner.component').then(m => m.ScannerComponent) },
+      { path: 'recepcion', loadComponent: () => import('./recepcion/recepcion.component').then(m => m.RecepcionComponent) },
       { path: 'barricas', loadComponent: () => import('./barrica/barrica-list.component').then(m => m.BarricaListComponent) },
       { path: 'botellas', loadComponent: () => import('./botella/botella-list.component').then(m => m.BotellaListComponent) },
       { path: 'corchos', loadComponent: () => import('./corcho/corcho-list.component').then(m => m.CorchoListComponent) },
@@ -26,12 +27,12 @@ export const routes: Routes = [
       { path: 'usuarios', loadComponent: () => import('./usuario/usuario-list.component').then(m => m.UsuarioListComponent), canActivate: [adminGuard] },
       { path: 'cuenta', loadComponent: () => import('./cuenta/cuenta.component').then(m => m.CuentaComponent) },
       { path: 'catalogo', loadComponent: () => import('./catalogo/catalogo.component').then(m => m.CatalogoComponent) },
-      { path: 'codigos', loadComponent: () => import('./codigos/codigos.component').then(m => m.CodigosComponent) },
+      { path: 'codigos', loadComponent: () => import('./codigos/codigos.component').then(m => m.CodigosComponent), canActivate: [adminGuard] },
       { path: 'analisis', loadComponent: () => import('./analisis/analisis.component').then(m => m.AnalisisComponent) },
       { path: 'exportar', loadComponent: () => import('./exportacion/exportacion.component').then(m => m.ExportacionComponent) },
       { path: 'trazabilidad', loadComponent: () => import('./trazabilidad/trazabilidad.component').then(m => m.TrazabilidadComponent) },
       { path: 'operaciones', loadComponent: () => import('./operacion/operacion.component').then(m => m.OperacionComponent) },
-      { path: 'embotellar', loadComponent: () => import('./embotellar/embotellar.component').then(m => m.EmbotellarComponent) },
+      { path: 'embotellar', loadComponent: () => import('./embotellar/embotellar.component').then(m => m.EmbotellarComponent), canActivate: [adminGuard] },
     ]
   },
   { path: '**', redirectTo: '' }

@@ -64,16 +64,13 @@ public class SecurityConfig {
                         .requestMatchers("/api/usuarios/**").hasRole("ADMIN")
                         // Consultar, cualquiera con sesión.
                         .requestMatchers(HttpMethod.GET, "/api/**").authenticated()
-                        // Trabajo diario del operario (Rol.OPERARIO): embotellar, vender, entradas y ajustes de
-                        // stock, crear, ejecutar o cancelar tareas, imprimir etiquetas de código (que asigna
-                        // códigos), operaciones de bodega y registrar análisis.
-                        .requestMatchers(HttpMethod.POST, "/api/acciones/embotellar", "/api/ventas",
-                                "/api/movimientos/entrada", "/api/movimientos/ajuste",
-                                "/api/tareas", "/api/tareas/*/ejecutar", "/api/tareas/*/cancelar", "/api/tareas/recurrentes",
-                                "/api/tareas/recurrentes/*/activar", "/api/tareas/recurrentes/*/desactivar",
-                                "/api/escaneo/etiquetas", "/api/operaciones/**", "/api/analisis")
+                        // El operario (Rol.OPERARIO) solo recibe materiales: da entradas, crea la ficha de los nuevos y
+                        // asocia el código de un paquete a una ficha que no tiene. Corregir es del administrador.
+                        .requestMatchers(HttpMethod.POST, "/api/movimientos/entrada", "/api/escaneo/asociar",
+                                "/api/corchos", "/api/canulas", "/api/etiquetas", "/api/productos-enologicos",
+                                "/api/materiales-auxiliares")
                         .hasAnyRole("ADMIN", "OPERARIO")
-                        // Todo lo demás que cambia datos (fichas, catálogo, borrados), solo el administrador.
+                        // Todo lo demás que cambia datos, solo el administrador.
                         .requestMatchers("/api/**").hasRole("ADMIN")
                         // Si la consola H2 está activa, su permitAll de arriba va antes y gana.
                         .requestMatchers("/h2-console/**").authenticated()

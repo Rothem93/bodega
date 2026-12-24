@@ -1,9 +1,11 @@
-import { Component, OnInit, computed, signal } from '@angular/core';
+import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { CommonModule } from '@angular/common';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { AuthService } from '../auth/auth.service';
+import { SiAdminDirective } from '../auth/si-admin.directive';
 import { ApiService, Page, mensajeError } from '../shared/api.service';
-import { InfoStock, MOTIVOS, TIPOS_STOCK, TipoStock, infoStock, unidadElemento } from '../shared/stock';
+import { InfoStock, MOTIVOS, TIPOS_STOCK, TipoStock, esMaterial, infoStock, unidadElemento } from '../shared/stock';
 import { FichaModalComponent } from '../shared/ficha-modal.component';
 import { CampoValidadoDirective } from '../shared/campo-validado.directive';
 
@@ -22,14 +24,14 @@ const FORM_VACIO: MovimientoForm = { tipo: null, entidadId: null, cantidad: null
 @Component({
   selector: 'app-movimiento-list',
   standalone: true,
-  imports: [CampoValidadoDirective, FichaModalComponent, FormsModule, CommonModule, RouterLink],
+  imports: [CampoValidadoDirective, FichaModalComponent, FormsModule, CommonModule, RouterLink, SiAdminDirective],
   template: `
     <div class="card">
       <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px; gap:8px; flex-wrap:wrap">
         <h2>Movimientos de stock</h2>
         <div style="display:flex; gap:8px">
           <button class="btn btn-primary" data-guia="movimientos-entrada" (click)="openForm('entrada')">+ Entrada</button>
-          <button class="btn btn-secondary" data-guia="movimientos-ajuste" (click)="openForm('ajuste')">Ajuste de inventario</button>
+          <button *siAdmin class="btn btn-secondary" data-guia="movimientos-ajuste" (click)="openForm('ajuste')">Ajuste de inventario</button>
           <button class="btn btn-secondary" data-guia="movimientos-exportar" (click)="exportar()" [disabled]="exportando()" title="CSV para Excel con los filtros actuales">{{ exportando() ? 'Generando…' : 'Exportar CSV' }}</button>
         </div>
       </div>
@@ -185,7 +187,10 @@ export class MovimientoListComponent implements OnInit {
   elementosForm = signal<ElementoStock[]>([]);
   errorForm = signal<string | null>(null);
   guardando = signal(false);
-  tiposForm = computed(() => this.modo() === 'entrada' ? TIPOS_STOCK.filter(t => t.admiteEntrada) : TIPOS_STOCK);
+  private readonly auth = inject(AuthService);
+  /** El operario solo da entrada a materiales; las botellas y los ajustes son del administrador. */
+  tiposForm = computed(() => this.modo() !== 'entrada' ? TIPOS_STOCK
+    : TIPOS_STOCK.filter(t => t.admiteEntrada && (this.auth.esAdmin() || esMaterial(t.tipo))));
 
   constructor(private api: ApiService, private route: ActivatedRoute, private router: Router) {}
 
@@ -244,13 +249,14 @@ export class MovimientoListComponent implements OnInit {
   }
 
   openForm(modo: Modo, tipo: TipoStock | null = this.tipoFiltro, entidadId: number | null = this.entidadFiltro) {
-    const permitido = tipo && (modo === 'ajuste' || infoStock(tipo)?.admiteEntrada) ? tipo : null;
+    if (modo === 'ajuste' && !this.auth.esAdmin()) return;
+    this.modo.set(modo);
+    const permitido = this.tiposForm().some(t => t.tipo === tipo) ? tipo : null;
     this.form = { ...FORM_VACIO, tipo: permitido, entidadId: permitido ? entidadId : null };
     this.elementosForm.set([]);
     if (permitido) this.cargarElementos(permitido, this.elementosForm);
     this.errorForm.set(null);
     this.aviso.set(null);
-    this.modo.set(modo);
   }
 
   closeForm() { this.modo.set(null); }

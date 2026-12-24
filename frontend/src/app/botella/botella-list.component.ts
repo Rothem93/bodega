@@ -29,7 +29,7 @@ interface Botella {
       <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px">
         <h2>Botellas</h2>
         <div class="cabecera-acciones">
-          <a class="btn btn-secondary" routerLink="/codigos" [queryParams]="{ tipo: 'botella' }">Imprimir códigos</a>
+          <a *siAdmin class="btn btn-secondary" routerLink="/codigos" [queryParams]="{ tipo: 'botella' }">Imprimir códigos</a>
           <button *siAdmin class="btn btn-primary" (click)="openForm()">+ Nueva Botella</button>
         </div>
       </div>
@@ -46,7 +46,7 @@ interface Botella {
               <td>{{ nombreVino(b.vinoId) }}</td>
               <td><code>{{ b.codigoBarras ?? '-' }}</code></td>
               <td>
-                <a class="btn btn-success btn-sm" [routerLink]="['/ventas']" [queryParams]="{ botellaId: b.id, nueva: 1 }"
+                <a *siAdmin class="btn btn-success btn-sm" [routerLink]="['/ventas']" [queryParams]="{ botellaId: b.id, nueva: 1 }"
                    [class.disabled]="b.cantidad < 1" style="margin-right:4px; text-decoration:none">Vender</a>
                 <a class="btn btn-secondary btn-sm" [routerLink]="['/ventas']" [queryParams]="{ botellaId: b.id }"
                    style="margin-right:4px; text-decoration:none">Ventas</a>
@@ -69,7 +69,7 @@ interface Botella {
     </div>
 
     @if (showForm()) {
-      <app-ficha-modal (cerrar)="closeForm()">
+      <app-ficha-modal editaSoloAdmin (cerrar)="closeForm()">
         <h3>{{ editing() ? 'Editar' : 'Nueva' }} Botella</h3>
         <form ngNativeValidate (ngSubmit)="guardar()">
           <div class="form-row">

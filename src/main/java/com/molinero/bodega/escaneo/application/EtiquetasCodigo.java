@@ -67,6 +67,11 @@ public class EtiquetasCodigo {
         return new EtiquetaCodigoResponse(tipo.name().toLowerCase(), id, codigo, nombre, detalle);
     }
 
+    /** Asocia el código de un paquete a un material que ya tiene ficha pero no código. */
+    public void asociar(TipoCodigo tipo, Long id, String codigo) {
+        porTipo().get(tipo).asociarCodigo(id, codigo);
+    }
+
     private Map<TipoCodigo, AsignadorCodigo> porTipo() {
         var mapa = new EnumMap<TipoCodigo, AsignadorCodigo>(TipoCodigo.class);
         asignadores.forEach(a -> mapa.put(a.tipo(), a));

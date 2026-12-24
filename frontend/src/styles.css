@@ -196,6 +196,10 @@ dialog.confirmacion { width: min(90vw, 420px); }
 }
 
 .modal-titulo h3, .modal-header h3 { margin: 0; }
+/* Agrupa la ficha para deshabilitarla entera al operario; sin aspecto propio. */
+.ficha-campos { border: 0; margin: 0; padding: 0; min-width: 0; }
+.ficha-campos:disabled button { display: none; }
+.solo-consulta { color: #666; font-size: 13px; margin-bottom: 12px; }
 .modal-close { cursor: pointer; font-size: 24px; background: none; border: none; }
 
 .table-responsive {

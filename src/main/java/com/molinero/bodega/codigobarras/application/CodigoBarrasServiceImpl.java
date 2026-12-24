@@ -82,6 +82,19 @@ public class CodigoBarrasServiceImpl implements CodigoBarrasService {
     }
 
     @Override
+    @Transactional
+    public void asociar(TipoCodigo tipo, Long id, String codigoActual, String codigo, Consumer<String> guardar) {
+        var actual = normalizar(codigoActual);
+        if (actual != null) {
+            throw new IllegalStateException("La ficha ya tiene el código '%s': solo un administrador puede cambiarlo"
+                    .formatted(actual));
+        }
+        var nuevo = reservar(tipo, id, codigo);
+        guardar.accept(nuevo);
+        registrar(tipo, id, nuevo);
+    }
+
+    @Override
     public Optional<CodigoAsignado> buscar(String codigo) {
         var normalizado = normalizar(codigo);
         if (normalizado == null) {

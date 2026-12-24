@@ -23,7 +23,7 @@ interface Lote {
       <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px">
         <h2>Lotes</h2>
         <div class="cabecera-acciones">
-          <a class="btn btn-secondary" routerLink="/codigos" [queryParams]="{ tipo: 'lote' }">Imprimir códigos</a>
+          <a *siAdmin class="btn btn-secondary" routerLink="/codigos" [queryParams]="{ tipo: 'lote' }">Imprimir códigos</a>
           <button *siAdmin class="btn btn-primary" (click)="openForm()">+ Nuevo Lote</button>
         </div>
       </div>
@@ -56,7 +56,7 @@ interface Lote {
     </div>
 
     @if (showForm()) {
-      <app-ficha-modal (cerrar)="closeForm()">
+      <app-ficha-modal editaSoloAdmin (cerrar)="closeForm()">
         <h3>{{ editing() ? 'Editar' : 'Nuevo' }} Lote</h3>
         <form ngNativeValidate (ngSubmit)="guardar()">
           <div class="form-row">

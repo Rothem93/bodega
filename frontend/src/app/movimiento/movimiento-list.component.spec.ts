@@ -13,6 +13,8 @@ const MOVIMIENTO = {
 };
 
 describe('MovimientoListComponent', () => {
+  beforeEach(() => localStorage.setItem('bodega_usuario', JSON.stringify({ username: 'admin', nombre: null, rol: 'ADMIN' })));
+  afterEach(() => localStorage.clear());
   let http: HttpTestingController;
   let harness: RouterTestingHarness;
   let componente: MovimientoListComponent;
@@ -94,5 +96,20 @@ describe('MovimientoListComponent', () => {
     componente.openForm('entrada', 'BARRICA', 1);
     expect(componente.form.tipo).toBeNull();
     expect(componente.tiposForm().map(t => t.tipo)).not.toContain('BARRICA');
+  });
+
+  it('el operario solo da entrada a materiales y no puede ajustar', async () => {
+    localStorage.setItem('bodega_usuario', JSON.stringify({ username: 'ana', nombre: null, rol: 'OPERARIO' }));
+    await abrir('/movimientos?accion=ajuste');
+    http.expectOne(r => r.url === '/api/movimientos').flush(pagina([]));
+    harness.detectChanges();
+    expect(componente.modo()).toBeNull();
+    const guia = (clave: string) => harness.routeNativeElement!.querySelector(`[data-guia="${clave}"]`);
+    expect(guia('movimientos-entrada')).not.toBeNull();
+    expect(guia('movimientos-ajuste')).toBeNull();
+
+    componente.openForm('entrada', 'BOTELLA', 1);
+    expect(componente.form.tipo).toBeNull();
+    expect(componente.tiposForm().map(t => t.tipo)).toEqual(['CORCHO', 'CANULA', 'ETIQUETA', 'PRODUCTO_ENOLOGICO', 'MATERIAL_AUXILIAR']);
   });
 });

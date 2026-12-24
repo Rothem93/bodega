@@ -2,6 +2,7 @@ import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { CommonModule } from '@angular/common';
 import { Router, RouterLink } from '@angular/router';
+import { SiAdminDirective } from '../auth/si-admin.directive';
 import { ApiService, mensajeError } from '../shared/api.service';
 import { NOMBRE_POR_TIPO, RUTA_POR_TIPO } from '../shared/rutas';
 import { CampoValidadoDirective } from '../shared/campo-validado.directive';
@@ -42,11 +43,12 @@ const NOMBRE_TAREA: Record<string, string> = {
 @Component({
   selector: 'app-panel',
   standalone: true,
-  imports: [CampoValidadoDirective, FormsModule, CommonModule, RouterLink],
+  imports: [CampoValidadoDirective, FormsModule, CommonModule, RouterLink, SiAdminDirective],
   template: `
     <!-- El escáner sigue siendo la entrada principal: queda arriba y con el código manual a mano. -->
     <div class="card" style="display:flex; gap:12px; align-items:center; flex-wrap:wrap; border-left:4px solid #6b2fa0">
       <a class="btn btn-primary" routerLink="/scanner" data-guia="panel-escanear" style="text-decoration:none; font-size:16px; padding:12px 20px">📷 Escanear</a>
+      <a class="btn btn-secondary" routerLink="/recepcion" style="text-decoration:none; font-size:16px; padding:12px 20px">📦 Recibir material</a>
       <form ngNativeValidate role="search" data-guia="panel-codigo" aria-label="Buscar por código de barras" (ngSubmit)="buscar()" style="display:flex; gap:8px; flex:1; min-width:240px">
         <input [(ngModel)]="codigo" name="codigo" aria-label="Código de barras" placeholder="…o escribe un código de barras"
                autocomplete="off" autocapitalize="none" spellcheck="false" enterkeyhint="search">
@@ -128,7 +130,7 @@ const NOMBRE_TAREA: Record<string, string> = {
               <li>
                 <a routerLink="/barricas" [queryParams]="{ editar: c.barricaId }"><strong>{{ c.barricaNombre }}</strong></a>:
                 {{ c.vinoNombre }} lleva desde el {{ c.fechaLlenado | date:'dd/MM/yyyy' }} ({{ c.mesesCrianza }} meses cumplidos el {{ c.cumplida | date:'dd/MM/yyyy' }})
-                <div class="detalle"><a routerLink="/embotellar" [queryParams]="{ vinoId: c.vinoId }">Embotellar</a> · <a routerLink="/operaciones" [queryParams]="{ origen: c.barricaId }">Trasegar</a></div>
+                <div *siAdmin class="detalle"><a routerLink="/embotellar" [queryParams]="{ vinoId: c.vinoId }">Embotellar</a> · <a routerLink="/operaciones" [queryParams]="{ origen: c.barricaId }">Trasegar</a></div>
               </li>
             }
           </ul>

@@ -51,5 +51,14 @@ public interface CodigoBarrasService {
      */
     String asegurar(TipoCodigo tipo, Long id, String codigoActual, Consumer<String> guardar);
 
+    /**
+     * Asigna {@code codigo} a una entidad que no tiene ninguno. Nunca sustituye el que ya tenga: cambiarlo es editar la
+     * ficha.
+     *
+     * @param guardar pone el código en la entidad y la guarda, en la transacción de quien llama
+     * @throws IllegalStateException (409) si la entidad ya tiene código o el nuevo pertenece a otra
+     */
+    void asociar(TipoCodigo tipo, Long id, String codigoActual, String codigo, Consumer<String> guardar);
+
     Optional<CodigoAsignado> buscar(String codigo);
 }

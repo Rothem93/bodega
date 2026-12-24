@@ -13,10 +13,13 @@ describe('menú', () => {
     expect(new Set(rutasMenu).size).toBe(rutasMenu.length);
   });
 
-  it('el operario no ve Usuarios; el administrador sí', () => {
+  it('el operario no ve las pantallas que solo sirven para cambiar datos; el administrador sí', () => {
     const rutas = (esAdmin: boolean) => gruposVisibles(GRUPOS_MENU, esAdmin).flatMap(g => g.items).map(i => i.ruta);
-    expect(rutas(false)).not.toContain('/usuarios');
-    expect(rutas(true)).toContain('/usuarios');
+    for (const ruta of ['/usuarios', '/embotellar', '/codigos']) {
+      expect(rutas(false)).not.toContain(ruta);
+      expect(rutas(true)).toContain(ruta);
+    }
+    expect(rutas(false)).toContain('/recepcion');
   });
 
   it('quita los grupos que se quedan vacíos', () => {
