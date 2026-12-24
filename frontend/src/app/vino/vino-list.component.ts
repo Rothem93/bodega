@@ -8,6 +8,7 @@ import { editarDesdeUrl } from '../shared/editar-desde-url';
 import { CatalogoOpcionesService, Opcion } from '../shared/catalogo-opciones.service';
 import { FichaModalComponent } from '../shared/ficha-modal.component';
 import { ConfirmacionService } from '../shared/confirmacion.service';
+import { CampoCodigoComponent } from '../shared/campo-codigo.component';
 import { CampoValidadoDirective } from '../shared/campo-validado.directive';
 
 interface Vino {
@@ -28,7 +29,7 @@ const FORM_VACIO: VinoForm = {
 @Component({
   selector: 'app-vino-list',
   standalone: true,
-  imports: [CampoValidadoDirective, FichaModalComponent, FormsModule, CommonModule, RouterLink, SiAdminDirective],
+  imports: [CampoCodigoComponent, CampoValidadoDirective, FichaModalComponent, FormsModule, CommonModule, RouterLink, SiAdminDirective],
   template: `
     <div class="card">
       <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px">
@@ -74,7 +75,7 @@ const FORM_VACIO: VinoForm = {
         <form ngNativeValidate (ngSubmit)="guardar()">
           <div class="form-row">
             <div class="form-group"><label for="vino-nombre">Nombre *</label><input id="vino-nombre" [(ngModel)]="form.nombre" name="nombre" required></div>
-            <div class="form-group"><label for="vino-codigoBarras">Código de Barras</label><input id="vino-codigoBarras" [(ngModel)]="form.codigoBarras" name="codigoBarras"></div>
+            <app-campo-codigo prefijo="vino" tipo="vino" [idActual]="editing() ? editId : null" [(codigo)]="form.codigoBarras" />
           </div>
           <div class="form-group"><label for="vino-descripcion">Descripción</label><textarea id="vino-descripcion" [(ngModel)]="form.descripcion" name="descripcion" rows="2"></textarea></div>
           <!-- Las barricas en las que está el vino se indican en cada barrica (las fija el llenado). -->

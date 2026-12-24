@@ -7,6 +7,7 @@ import { ApiService, Page, mensajeError } from '../shared/api.service';
 import { editarDesdeUrl } from '../shared/editar-desde-url';
 import { FichaModalComponent } from '../shared/ficha-modal.component';
 import { ConfirmacionService } from '../shared/confirmacion.service';
+import { CampoCodigoComponent } from '../shared/campo-codigo.component';
 import { CampoValidadoDirective } from '../shared/campo-validado.directive';
 
 interface Lote {
@@ -17,7 +18,7 @@ interface Lote {
 @Component({
   selector: 'app-lote-list',
   standalone: true,
-  imports: [CampoValidadoDirective, FichaModalComponent, FormsModule, CommonModule, RouterLink, SiAdminDirective],
+  imports: [CampoCodigoComponent, CampoValidadoDirective, FichaModalComponent, FormsModule, CommonModule, RouterLink, SiAdminDirective],
   template: `
     <div class="card">
       <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px">
@@ -61,7 +62,7 @@ interface Lote {
         <form ngNativeValidate (ngSubmit)="guardar()">
           <div class="form-row">
             <div class="form-group"><label for="lote-codigo">Código *</label><input id="lote-codigo" [(ngModel)]="form.codigo" name="codigo" required></div>
-            <div class="form-group"><label for="lote-codigoBarras">Código de Barras</label><input id="lote-codigoBarras" [(ngModel)]="form.codigoBarras" name="codigoBarras"></div>
+            <app-campo-codigo prefijo="lote" tipo="lote" [idActual]="editing() ? editId : null" [(codigo)]="form.codigoBarras" />
           </div>
           <div class="form-row">
             <div class="form-group"><label for="lote-anoCosecha">Año Cosecha *</label><input id="lote-anoCosecha" type="number" [(ngModel)]="form.anoCosecha" name="anoCosecha" required></div>

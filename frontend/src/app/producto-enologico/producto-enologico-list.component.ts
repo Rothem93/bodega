@@ -9,6 +9,7 @@ import { editarDesdeUrl } from '../shared/editar-desde-url';
 import { CatalogoOpcionesService } from '../shared/catalogo-opciones.service';
 import { FichaModalComponent } from '../shared/ficha-modal.component';
 import { ConfirmacionService } from '../shared/confirmacion.service';
+import { CampoCodigoComponent } from '../shared/campo-codigo.component';
 import { CampoValidadoDirective } from '../shared/campo-validado.directive';
 
 interface ProductoEnologico {
@@ -20,7 +21,7 @@ interface ProductoEnologico {
 @Component({
   selector: 'app-producto-enologico-list',
   standalone: true,
-  imports: [CampoValidadoDirective, FichaModalComponent, FormsModule, CommonModule, RouterLink, SiAdminDirective],
+  imports: [CampoCodigoComponent, CampoValidadoDirective, FichaModalComponent, FormsModule, CommonModule, RouterLink, SiAdminDirective],
   template: `
     <div class="card">
       <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px">
@@ -68,7 +69,7 @@ interface ProductoEnologico {
         <form ngNativeValidate (ngSubmit)="guardar()">
           <div class="form-row">
             <div class="form-group"><label for="producto-enologico-nombre">Nombre *</label><input id="producto-enologico-nombre" [(ngModel)]="form.nombre" name="nombre" required></div>
-            <div class="form-group"><label for="producto-enologico-codigoBarras">Código de Barras</label><input id="producto-enologico-codigoBarras" [(ngModel)]="form.codigoBarras" name="codigoBarras"></div>
+            <app-campo-codigo prefijo="producto-enologico" tipo="producto_enologico" [idActual]="editing() ? editId : null" [(codigo)]="form.codigoBarras" />
           </div>
           <div class="form-row">
             <div class="form-group"><label for="producto-enologico-unidad">Unidad *</label><select id="producto-enologico-unidad" [(ngModel)]="form.unidad" name="unidad" required>@for (u of unidades; track u.valor) { <option [ngValue]="u.valor">{{ u.nombre }} ({{ u.simbolo }})</option> }</select><small style="color:#888">Los tratamientos dosifican en {{ base(form.unidad) }}/hL.</small></div>

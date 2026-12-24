@@ -9,6 +9,7 @@ import { editarDesdeUrl } from '../shared/editar-desde-url';
 import { CatalogoOpcionesService } from '../shared/catalogo-opciones.service';
 import { FichaModalComponent } from '../shared/ficha-modal.component';
 import { ConfirmacionService } from '../shared/confirmacion.service';
+import { CampoCodigoComponent } from '../shared/campo-codigo.component';
 import { CampoValidadoDirective } from '../shared/campo-validado.directive';
 
 type TipoRecipiente = 'BARRICA' | 'DEPOSITO' | 'TINA';
@@ -45,7 +46,7 @@ interface OperacionFicha {
 @Component({
   selector: 'app-barrica-list',
   standalone: true,
-  imports: [CampoValidadoDirective, FichaModalComponent, FormsModule, CommonModule, RouterLink, SiAdminDirective],
+  imports: [CampoCodigoComponent, CampoValidadoDirective, FichaModalComponent, FormsModule, CommonModule, RouterLink, SiAdminDirective],
   template: `
     <div class="card">
       <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px">
@@ -123,10 +124,7 @@ interface OperacionFicha {
             </div>
           </div>
           <div class="form-row">
-            <div class="form-group">
-              <label for="barrica-codigoBarras">Código de Barras</label>
-              <input id="barrica-codigoBarras" [(ngModel)]="form.codigoBarras" name="codigoBarras">
-            </div>
+            <app-campo-codigo prefijo="barrica" tipo="barrica" [idActual]="editing() ? editId : null" [(codigo)]="form.codigoBarras" />
           </div>
           <div class="form-row">
             <div class="form-group">

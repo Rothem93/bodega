@@ -8,6 +8,7 @@ import { editarDesdeUrl } from '../shared/editar-desde-url';
 import { CatalogoOpcionesService } from '../shared/catalogo-opciones.service';
 import { FichaModalComponent } from '../shared/ficha-modal.component';
 import { ConfirmacionService } from '../shared/confirmacion.service';
+import { CampoCodigoComponent } from '../shared/campo-codigo.component';
 import { CampoValidadoDirective } from '../shared/campo-validado.directive';
 
 interface Etiqueta {
@@ -18,7 +19,7 @@ interface Etiqueta {
 @Component({
   selector: 'app-etiqueta-list',
   standalone: true,
-  imports: [CampoValidadoDirective, FichaModalComponent, FormsModule, CommonModule, RouterLink, SiAdminDirective],
+  imports: [CampoCodigoComponent, CampoValidadoDirective, FichaModalComponent, FormsModule, CommonModule, RouterLink, SiAdminDirective],
   template: `
     <div class="card">
       <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px">
@@ -64,7 +65,7 @@ interface Etiqueta {
         <form ngNativeValidate (ngSubmit)="guardar()">
           <div class="form-row">
             <div class="form-group"><label for="etiqueta-nombre">Nombre *</label><input id="etiqueta-nombre" [(ngModel)]="form.nombre" name="nombre" required></div>
-            <div class="form-group"><label for="etiqueta-codigoBarras">Código de Barras</label><input id="etiqueta-codigoBarras" [(ngModel)]="form.codigoBarras" name="codigoBarras"></div>
+            <app-campo-codigo prefijo="etiqueta" tipo="etiqueta" [idActual]="editing() ? editId : null" [(codigo)]="form.codigoBarras" />
           </div>
           <div class="form-row">
             <div class="form-group"><label for="etiqueta-cantidad">Cantidad *</label><input id="etiqueta-cantidad" type="number" min="0" [(ngModel)]="form.cantidad" name="cantidad" required [disabled]="editing()">@if (editing()) { <small style="color:#888">El stock se cambia con una <a [routerLink]="['/movimientos']" [queryParams]="{ tipo: 'ETIQUETA', entidadId: editId, accion: 'entrada' }" (click)="closeForm()">entrada o ajuste</a>, que queda en el historial.</small> }</div>

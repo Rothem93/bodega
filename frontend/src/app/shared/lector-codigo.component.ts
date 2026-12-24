@@ -1,4 +1,4 @@
-import { Component, OnDestroy, input, model, output, signal } from '@angular/core';
+import { Component, OnDestroy, booleanAttribute, input, model, output, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Capacitor } from '@capacitor/core';
 import { CampoValidadoDirective } from './campo-validado.directive';
@@ -14,7 +14,7 @@ import { CampoValidadoDirective } from './campo-validado.directive';
   template: `
     <div class="actions">
       @if (!scanning()) {
-        <button type="button" class="btn btn-primary" [attr.data-guia]="prefijo() + '-camara'" (click)="startScanner()">Abrir Cámara</button>
+        <button type="button" class="btn btn-primary" [attr.data-guia]="prefijo() + '-camara'" (click)="startScanner()">{{ soloCamara() ? '📷 Escanear código' : 'Abrir Cámara' }}</button>
       } @else {
         <button type="button" class="btn btn-danger" (click)="stopScanner()">Cerrar Cámara</button>
       }
@@ -26,16 +26,18 @@ import { CampoValidadoDirective } from './campo-validado.directive';
       </div>
     }
 
-    <!-- Formulario con botón de envío: Enter envía, también con teclados IME y lectores que mandan Enter. -->
-    <form ngNativeValidate role="search" aria-label="Buscar por código manual" class="form-group" [attr.data-guia]="prefijo() + '-manual'" style="margin-top: 16px"
-          (ngSubmit)="emitir(codigo())">
-      <label [attr.for]="prefijo() + '-manualCode'">Código manual</label>
-      <div style="display: flex; gap: 8px">
-        <input [id]="prefijo() + '-manualCode'" type="text" [(ngModel)]="codigo" name="manualCode" placeholder="Ingresa el código de barras..."
-               autocomplete="off" autocapitalize="none" spellcheck="false" enterkeyhint="search">
-        <button type="submit" class="btn btn-primary" [disabled]="!codigo().trim()">Buscar</button>
-      </div>
-    </form>
+    @if (!soloCamara()) {
+      <!-- Formulario con botón de envío: Enter envía, también con teclados IME y lectores que mandan Enter. -->
+      <form ngNativeValidate role="search" aria-label="Buscar por código manual" class="form-group" [attr.data-guia]="prefijo() + '-manual'" style="margin-top: 16px"
+            (ngSubmit)="emitir(codigo())">
+        <label [attr.for]="prefijo() + '-manualCode'">Código manual</label>
+        <div style="display: flex; gap: 8px">
+          <input [id]="prefijo() + '-manualCode'" type="text" [(ngModel)]="codigo" name="manualCode" placeholder="Ingresa el código de barras..."
+                 autocomplete="off" autocapitalize="none" spellcheck="false" enterkeyhint="search">
+          <button type="submit" class="btn btn-primary" [disabled]="!codigo().trim()">Buscar</button>
+        </div>
+      </form>
+    }
 
     @if (error()) {
       <div class="alert alert-error" role="alert" style="margin-top: 16px">{{ error() }}</div>
@@ -44,6 +46,8 @@ import { CampoValidadoDirective } from './campo-validado.directive';
 })
 export class LectorCodigoComponent implements OnDestroy {
   readonly prefijo = input.required<string>();
+  /** Sin el código manual, para usarlo dentro del formulario de una ficha (no se pueden anidar formularios). */
+  readonly soloCamara = input(false, { transform: booleanAttribute });
   /** Texto del código manual; tras una lectura, el código leído. */
   readonly codigo = model('');
   readonly leido = output<string>();

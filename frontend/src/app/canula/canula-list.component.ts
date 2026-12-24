@@ -8,6 +8,7 @@ import { editarDesdeUrl } from '../shared/editar-desde-url';
 import { CatalogoOpcionesService } from '../shared/catalogo-opciones.service';
 import { FichaModalComponent } from '../shared/ficha-modal.component';
 import { ConfirmacionService } from '../shared/confirmacion.service';
+import { CampoCodigoComponent } from '../shared/campo-codigo.component';
 import { CampoValidadoDirective } from '../shared/campo-validado.directive';
 
 interface Canula {
@@ -18,7 +19,7 @@ interface Canula {
 @Component({
   selector: 'app-canula-list',
   standalone: true,
-  imports: [CampoValidadoDirective, FichaModalComponent, FormsModule, CommonModule, RouterLink, SiAdminDirective],
+  imports: [CampoCodigoComponent, CampoValidadoDirective, FichaModalComponent, FormsModule, CommonModule, RouterLink, SiAdminDirective],
   template: `
     <div class="card">
       <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px">
@@ -63,7 +64,7 @@ interface Canula {
         <form ngNativeValidate (ngSubmit)="guardar()">
           <div class="form-row">
             <div class="form-group"><label for="canula-nombre">Nombre *</label><input id="canula-nombre" [(ngModel)]="form.nombre" name="nombre" required></div>
-            <div class="form-group"><label for="canula-codigoBarras">Código de Barras</label><input id="canula-codigoBarras" [(ngModel)]="form.codigoBarras" name="codigoBarras"></div>
+            <app-campo-codigo prefijo="canula" tipo="canula" [idActual]="editing() ? editId : null" [(codigo)]="form.codigoBarras" />
           </div>
           <div class="form-row">
             <div class="form-group"><label for="canula-cantidad">Cantidad *</label><input id="canula-cantidad" type="number" min="0" [(ngModel)]="form.cantidad" name="cantidad" required [disabled]="editing()">@if (editing()) { <small style="color:#888">El stock se cambia con una <a [routerLink]="['/movimientos']" [queryParams]="{ tipo: 'CANULA', entidadId: editId, accion: 'entrada' }" (click)="closeForm()">entrada o ajuste</a>, que queda en el historial.</small> }</div>
