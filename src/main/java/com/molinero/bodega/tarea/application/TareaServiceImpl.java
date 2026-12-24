@@ -85,7 +85,30 @@ public class TareaServiceImpl implements TareaService {
         return TareaResponse.from(nueva(request, null));
     }
 
+    @Override
+    @Transactional
+    public TareaResponse actualizar(Long id, TareaRequest request) {
+        var tarea = tareaRepository.findByIdParaEditar(id)
+                .orElseThrow(() -> new EntityNotFoundException("Tarea no encontrada: " + id));
+        if (tarea.getEstado() != EstadoTarea.PENDIENTE) {
+            throw new IllegalStateException(
+                    "Solo se pueden editar tareas pendientes (estado actual: %s)".formatted(tarea.getEstado()));
+        }
+        comprobar(request);
+        copiar(request, tarea);
+        return TareaResponse.from(tareaRepository.save(tarea));
+    }
+
     private TareaProgramada nueva(TareaRequest request, Long recurrenteId) {
+        comprobar(request);
+        var tarea = new TareaProgramada();
+        tarea.setEstado(EstadoTarea.PENDIENTE);
+        tarea.setRecurrenteId(recurrenteId);
+        copiar(request, tarea);
+        return tareaRepository.save(tarea);
+    }
+
+    private void comprobar(TareaRequest request) {
         // Lanzan EntityNotFoundException (404) si no existen; el validador ya exige los campos según el tipo.
         barricaService.findById(request.barricaId());
         if (request.vinoId() != null) {
@@ -102,9 +125,10 @@ public class TareaServiceImpl implements TareaService {
             embotellarService.comprobarMateriales(request.corchoId(), request.canulaId(),
                     request.etiquetaDelanteraId(), request.etiquetaTraseraId());
         }
-        var tarea = new TareaProgramada();
+    }
+
+    private static void copiar(TareaRequest request, TareaProgramada tarea) {
         tarea.setTipo(request.tipo());
-        tarea.setEstado(EstadoTarea.PENDIENTE);
         tarea.setFechaProgramada(request.fechaProgramada());
         tarea.setBarricaId(request.barricaId());
         tarea.setVinoId(request.vinoId());
@@ -117,8 +141,6 @@ public class TareaServiceImpl implements TareaService {
         tarea.setEtiquetaDelanteraId(request.etiquetaDelanteraId());
         tarea.setEtiquetaTraseraId(request.etiquetaTraseraId());
         tarea.setObservaciones(request.observaciones());
-        tarea.setRecurrenteId(recurrenteId);
-        return tareaRepository.save(tarea);
     }
 
     @Override

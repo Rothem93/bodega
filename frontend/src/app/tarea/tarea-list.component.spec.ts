@@ -130,13 +130,56 @@ describe('TareaListComponent', () => {
     expect(componente.aviso()).toBeNull();
   });
 
-  it('solo las pendientes tienen "Ejecutar ahora" y "Cancelar"', async () => {
+  it('solo las pendientes tienen "Ejecutar ahora", "Editar" y "Cancelar"', async () => {
     await abrir('/tareas', [PENDIENTE, { ...PENDIENTE, id: 6, estado: 'COMPLETADA' }]);
     const filas = Array.from((harness.routeNativeElement as HTMLElement).querySelectorAll('tbody tr'));
 
     expect(filas[0].textContent).toContain('Ejecutar ahora');
+    expect(filas[0].textContent).toContain('Editar');
     expect(filas[1].textContent).not.toContain('Ejecutar ahora');
+    expect(filas[1].textContent).not.toContain('Editar');
     expect(filas[1].textContent).not.toContain('Cancelar');
+  });
+
+  it('editar rellena el formulario con la tarea y la guarda con PUT', async () => {
+    await abrir('/tareas', [PENDIENTE]);
+    componente.editar(PENDIENTE as never);
+    http.expectOne(r => r.url === '/api/barricas').flush(pagina(BARRICAS));
+    harness.detectChanges();
+    expect(texto()).toContain('Editar tarea');
+    expect(texto()).not.toContain('Repetir');
+    expect(componente.form).toMatchObject({ tipo: 'LLENADO', fechaProgramada: '2027-02-01T09:00', barricaId: 1, vinoId: 7, litros: 150 });
+    expect(componente.tiposForm().map(t => t.valor)).not.toContain('EMBOTELLADO');
+
+    componente.form.fechaProgramada = '2027-02-05T10:30';
+    componente.guardar();
+    const peticion = http.expectOne({ method: 'PUT', url: '/api/tareas/5' });
+    expect(peticion.request.body).toMatchObject({ tipo: 'LLENADO', fechaProgramada: '2027-02-05T10:30', litros: 150 });
+    peticion.flush({ ...PENDIENTE, fechaProgramada: '2027-02-05T10:30:00' });
+    http.expectOne(r => r.url === '/api/tareas').flush(pagina([]));
+    expect(componente.showForm()).toBe(false);
+    expect(componente.aviso()).toContain('Tarea cambiada: llenado');
+  });
+
+  it('editar un embotellado cambia fecha y botellas y conserva sus materiales; el 409 se ve en el formulario', async () => {
+    const embotellado = { ...PENDIENTE, tipo: 'EMBOTELLADO', litros: null, cantidadBotellas: 100, litrosPorBotella: 0.75,
+      corchoId: 1, canulaId: 2, etiquetaDelanteraId: 3, etiquetaTraseraId: 4 };
+    await abrir('/tareas', [embotellado]);
+    componente.editar(embotellado as never);
+    http.expectOne(r => r.url === '/api/barricas').flush(pagina(BARRICAS));
+    harness.detectChanges();
+    expect(texto()).not.toContain('Ir al asistente');
+    expect(select('barricaId')).toBeNull();
+
+    componente.form.cantidadBotellas = 80;
+    componente.guardar();
+    const peticion = http.expectOne({ method: 'PUT', url: '/api/tareas/5' });
+    expect(peticion.request.body).toMatchObject({ cantidadBotellas: 80, litrosPorBotella: 0.75, barricaId: 1, vinoId: 7,
+      corchoId: 1, canulaId: 2, etiquetaDelanteraId: 3, etiquetaTraseraId: 4 });
+    peticion.flush({ detail: 'Solo se pueden editar tareas pendientes (estado actual: COMPLETADA)' }, { status: 409, statusText: 'Conflict' });
+    harness.detectChanges();
+    expect(componente.showForm()).toBe(true);
+    expect(texto()).toContain('Solo se pueden editar tareas pendientes');
   });
 
   it('"Repetir" crea una regla con la tarea como plantilla y lista las reglas', async () => {

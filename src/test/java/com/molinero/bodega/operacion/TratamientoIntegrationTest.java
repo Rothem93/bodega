@@ -88,6 +88,22 @@ class TratamientoIntegrationTest {
     }
 
     @Test
+    void depositoSeTrata_tinaNo() {
+        var vino = vinoService.create(new VinoRequest("Vino R", null, BigDecimal.TEN, null, null, null, null)).id();
+        var deposito = llena("D-R", TipoRecipiente.DEPOSITO, vino);
+        var tina = llena("T-R", TipoRecipiente.TINA, vino);
+        var producto = producto("Metabisulfito R", "100", UnidadProducto.GRAMO, null);
+
+        assertThatThrownBy(() -> operacionService.tratar(
+                new TratamientoRequest(List.of(deposito, tina), producto, new BigDecimal("4"), null)))
+                .isInstanceOf(IllegalStateException.class).hasMessageContaining("'T-R' es una tina");
+        assertThat(productoService.findById(producto).cantidad()).isEqualByComparingTo("100");
+
+        operacionService.tratar(new TratamientoRequest(List.of(deposito), producto, new BigDecimal("4"), null));
+        assertThat(productoService.findById(producto).cantidad()).isEqualByComparingTo("91");
+    }
+
+    @Test
     void elStockDeProductoAdmiteDecimalesConSuUnidad() {
         var producto = producto("Ácido tartárico D", "1.5", UnidadProducto.KILOGRAMO, null);
         var ficha = productoService.findById(producto);
@@ -102,11 +118,15 @@ class TratamientoIntegrationTest {
     private List<Long> barricasLlenas(String prefijo, int n) {
         var vino = vinoService.create(new VinoRequest("Vino " + prefijo, null, BigDecimal.TEN, null, null, null, null)).id();
         return java.util.stream.IntStream.rangeClosed(1, n).mapToObj(i -> {
-            var id = barricaService.create(new BarricaRequest(prefijo + i, new BigDecimal("225"), BigDecimal.ZERO, null,
-                    null, null, null, null, null, null, TipoRecipiente.BARRICA)).id();
-            barricaService.llenar(id, new BigDecimal("225"), vino, "Prueba");
-            return id;
+            return llena(prefijo + i, TipoRecipiente.BARRICA, vino);
         }).toList();
+    }
+
+    private Long llena(String nombre, TipoRecipiente tipo, Long vino) {
+        var id = barricaService.create(new BarricaRequest(nombre, new BigDecimal("225"), BigDecimal.ZERO, null,
+                null, null, null, null, null, null, tipo)).id();
+        barricaService.llenar(id, new BigDecimal("225"), vino, "Prueba");
+        return id;
     }
 
     private Long producto(String nombre, String cantidad, UnidadProducto unidad, LocalDate caducidad) {

@@ -33,6 +33,7 @@ public class TareaController {
     @GetMapping("/{id}") public TareaResponse findById(@PathVariable Long id) { return tareaService.findById(id); }
     @GetMapping("/estado/{estado}") public List<TareaResponse> findByEstado(@PathVariable EstadoTarea estado) { return tareaService.findByEstado(estado); }
     @PostMapping @ResponseStatus(HttpStatus.CREATED) public TareaResponse crear(@Valid @RequestBody TareaRequest request) { return tareaService.crear(request); }
+    @PutMapping("/{id}") public TareaResponse actualizar(@PathVariable Long id, @Valid @RequestBody TareaRequest request) { return tareaService.actualizar(id, request); }
     @PostMapping("/{id}/cancelar") public TareaResponse cancelar(@PathVariable Long id) { return tareaService.cancelar(id); }
     @PostMapping("/{id}/ejecutar") public TareaResponse ejecutarAhora(@PathVariable Long id) { return tareaService.ejecutar(id); }
     @GetMapping("/recurrentes") public List<RecurrenciaResponse> recurrentes() { return tareaService.recurrentes(); }

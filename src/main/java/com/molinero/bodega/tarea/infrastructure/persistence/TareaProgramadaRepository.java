@@ -2,14 +2,17 @@ package com.molinero.bodega.tarea.infrastructure.persistence;
 
 import com.molinero.bodega.tarea.EstadoTarea;
 import com.molinero.bodega.tarea.domain.TareaProgramada;
+import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Optional;
 
 public interface TareaProgramadaRepository extends JpaRepository<TareaProgramada, Long>,
         JpaSpecificationExecutor<TareaProgramada> {
@@ -18,6 +21,11 @@ public interface TareaProgramadaRepository extends JpaRepository<TareaProgramada
     @Query("SELECT t FROM TareaProgramada t WHERE t.estado = 'PENDIENTE' AND t.fechaProgramada <= :ahora"
             + " AND t.tipo <> com.molinero.bodega.tarea.TipoTarea.QUIMICOS_CONTROLES ORDER BY t.fechaProgramada ASC")
     List<TareaProgramada> findPendientesParaEjecutar(LocalDateTime ahora);
+
+    /** Bloquea la fila: el planificador no puede empezar a ejecutar la tarea mientras se edita. */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT t FROM TareaProgramada t WHERE t.id = :id")
+    Optional<TareaProgramada> findByIdParaEditar(@Param("id") Long id);
 
     List<TareaProgramada> findByEstado(EstadoTarea estado);
 

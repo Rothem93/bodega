@@ -17,6 +17,12 @@ public interface TareaService {
     TareaResponse findById(Long id);
     List<TareaResponse> findByEstado(EstadoTarea estado);
     TareaResponse crear(TareaRequest request);
+
+    /**
+     * Cambia los datos de una tarea pendiente, con las mismas comprobaciones que al crearla (409 si ya no lo está). Si
+     * viene de una regla recurrente solo cambia esta tarea, no la regla.
+     */
+    TareaResponse actualizar(Long id, TareaRequest request);
     TareaResponse cancelar(Long id);
     List<TareaResponse> findPendientesParaEjecutar();
     TareaResponse ejecutar(Long id);

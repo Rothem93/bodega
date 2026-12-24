@@ -13,11 +13,11 @@ const PRODUCTOS = [
   { id: 22, nombre: 'Viejo', cantidad: 5, unidad: 'GRAMO', fechaCaducidad: '2000-01-01' },
 ];
 const RECIPIENTES = [
-  { id: 1, nombre: 'A', capacidad: 225, cantidad: 225, vinoId: 7 },
-  { id: 2, nombre: 'B', capacidad: 225, cantidad: 0, vinoId: null },
-  { id: 3, nombre: 'C', capacidad: 1000, cantidad: 100, vinoId: 7 },
-  { id: 4, nombre: 'Otro vino', capacidad: 225, cantidad: 50, vinoId: 8 },
-  { id: 5, nombre: 'Llena', capacidad: 225, cantidad: 225, vinoId: 7 },
+  { id: 1, nombre: 'A', tipoRecipiente: 'BARRICA', capacidad: 225, cantidad: 225, vinoId: 7 },
+  { id: 2, nombre: 'B', tipoRecipiente: 'BARRICA', capacidad: 225, cantidad: 0, vinoId: null },
+  { id: 3, nombre: 'C', tipoRecipiente: 'DEPOSITO', capacidad: 1000, cantidad: 100, vinoId: 7 },
+  { id: 4, nombre: 'Otro vino', tipoRecipiente: 'BARRICA', capacidad: 225, cantidad: 50, vinoId: 8 },
+  { id: 5, nombre: 'Llena', tipoRecipiente: 'TINA', capacidad: 225, cantidad: 225, vinoId: 7 },
 ];
 
 describe('sumarLitros', () => {
@@ -188,5 +188,12 @@ describe('OperacionComponent: trasiego', () => {
     peticion.flush([{ id: 30 }, { id: 31 }]);
     responder();
     expect(texto()).toContain('Tratamiento hecho (operación #30)');
+  });
+
+  it('tratamiento: solo ofrece barricas y depósitos con vino, no tinas', () => {
+    componente.elegirModo('TRATAMIENTO');
+    expect(componente.tratables().map(r => r.id)).toEqual([1, 3, 4]);
+    componente.marcarTodos(true);
+    expect([...componente.tratados()]).toEqual([1, 3, 4]);
   });
 });

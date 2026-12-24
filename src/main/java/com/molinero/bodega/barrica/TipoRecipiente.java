@@ -7,6 +7,11 @@ package com.molinero.bodega.barrica;
 public enum TipoRecipiente {
     BARRICA, DEPOSITO, TINA;
 
+    /** Los tratamientos con productos enológicos se hacen en barricas y depósitos, no en tinas. */
+    public boolean admiteTratamiento() {
+        return this != TINA;
+    }
+
     /** Nombre para los mensajes y las pegatinas. */
     public String texto() {
         return switch (this) {

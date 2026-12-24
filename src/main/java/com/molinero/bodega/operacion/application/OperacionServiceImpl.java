@@ -168,6 +168,9 @@ public class OperacionServiceImpl implements OperacionService {
         for (var id : request.barricaIds()) {
             if (!vistos.add(id)) continue;
             var barrica = barricaService.findById(id); // 404 si no existe
+            if (!barrica.tipoRecipiente().admiteTratamiento()) {
+                throw new IllegalStateException("Solo se tratan barricas y depósitos: '%s' es una tina".formatted(barrica.nombre()));
+            }
             if (barrica.vinoId() == null || barrica.cantidad().signum() == 0) {
                 throw new IllegalStateException("La barrica '%s' no tiene vino que tratar".formatted(barrica.nombre()));
             }

@@ -19,6 +19,7 @@ interface Tarea {
   cantidadBotellas: number | null; litrosPorBotella: number | null;
   observaciones: string | null; errorDetalle: string | null; barricaDestinoId: number | null;
   recurrenteId?: number | null;
+  corchoId?: number | null; canulaId?: number | null; etiquetaDelanteraId?: number | null; etiquetaTraseraId?: number | null;
 }
 type Unidad = 'DIAS' | 'SEMANAS' | 'MESES';
 type Vista = 'LISTA' | 'MES' | 'SEMANA';
@@ -32,6 +33,8 @@ interface Vino { id: number; nombre: string; }
 interface TareaForm {
   tipo: Tipo; fechaProgramada: string; barricaId: number | null; vinoId: number | null;
   litros: number | null; observaciones: string | null; barricaDestinoId: number | null;
+  /** Solo al editar un embotellado. */
+  cantidadBotellas: number | null;
 }
 
 const ESTADOS: Estado[] = ['PENDIENTE', 'EN_PROCESO', 'COMPLETADA', 'ERROR', 'CANCELADA'];
@@ -126,15 +129,18 @@ function ahoraLocal(): string {
                 <div class="cal-dia" role="gridcell" [class.fuera]="!dia.delMes" [class.hoy]="dia.hoy" [attr.aria-label]="(dia.fecha | date:'EEEE d MMMM') + ': ' + dia.tareas.length + ' tareas'">
                   <div class="cal-numero">{{ dia.numero }}</div>
                   @for (t of dia.tareas; track t.id) {
-                    <div class="cal-tarea badge-{{ t.estado }}" [title]="nombreEstado(t.estado) + ' · ' + nombreBarrica(t.barricaId) + (t.observaciones ? ' · ' + t.observaciones : '')">
-                      {{ t.fechaProgramada | date:'HH:mm' }} {{ nombreTipo(t.tipo) }}@if (vista() === 'SEMANA') { · {{ nombreBarrica(t.barricaId) }} }@if (t.recurrenteId) { <span aria-label="se repite">↻</span> }
-                    </div>
+                    @if (editable(t)) {
+                      <button type="button" class="cal-tarea badge-{{ t.estado }}" (click)="editar(t)" [title]="'Editar · ' + tituloTarea(t)"><ng-container [ngTemplateOutlet]="resumenTarea" [ngTemplateOutletContext]="{ $implicit: t }" /></button>
+                    } @else {
+                      <div class="cal-tarea badge-{{ t.estado }}" [title]="tituloTarea(t)"><ng-container [ngTemplateOutlet]="resumenTarea" [ngTemplateOutletContext]="{ $implicit: t }" /></div>
+                    }
                   }
                 </div>
               }
             </div>
           }
         </div>
+        <ng-template #resumenTarea let-t>{{ t.fechaProgramada | date:'HH:mm' }} {{ nombreTipo(t.tipo) }}@if (vista() === 'SEMANA') { · {{ nombreBarrica(t.barricaId) }} }@if (t.recurrenteId) { <span aria-label="se repite">↻</span> }</ng-template>
         <p class="leyenda">
           @for (e of estados; track e) { <span class="badge badge-{{ e }}">{{ nombreEstado(e) }}</span> }
         </p>
@@ -155,12 +161,13 @@ function ahoraLocal(): string {
               </td>
               <td>{{ t.fechaEjecucion ? (t.fechaEjecucion | date:'dd/MM/yyyy HH:mm') : '-' }}</td>
               <td style="white-space:nowrap">
-                @if (t.estado === 'PENDIENTE' && auth.esAdmin()) {
+                @if (editable(t)) {
                   @if (t.tipo === 'QUIMICOS_CONTROLES') {
                     <a class="btn btn-success btn-sm" routerLink="/analisis" [queryParams]="{ nueva: 1, barricaId: t.barricaId, tareaId: t.id }" style="text-decoration:none">Registrar resultado</a>
                   } @else {
                     <button class="btn btn-success btn-sm" (click)="ejecutar(t)" [disabled]="ocupada() === t.id">Ejecutar ahora</button>
                   }
+                  <button class="btn btn-secondary btn-sm" (click)="editar(t)" [disabled]="ocupada() === t.id" style="margin-left:4px">Editar</button>
                   <button class="btn btn-danger btn-sm" (click)="cancelar(t)" [disabled]="ocupada() === t.id" style="margin-left:4px">Cancelar</button>
                 }
               </td>
@@ -207,12 +214,15 @@ function ahoraLocal(): string {
 
     @if (showForm()) {
       <app-ficha-modal (cerrar)="closeForm()">
-        <h3>Programar tarea</h3>
+        <h3>{{ editando() ? 'Editar tarea' : 'Programar tarea' }}</h3>
+        @if (editando()?.recurrenteId) {
+          <p style="font-size:13px; color:#666">Esta tarea se repite: el cambio vale solo para esta, no para las siguientes.</p>
+        }
         <form ngNativeValidate (ngSubmit)="guardar()">
           <div class="form-row">
             <div class="form-group"><label for="tarea-tipo-2">Tipo *</label>
-              <select id="tarea-tipo-2" [(ngModel)]="form.tipo" name="tipo" (ngModelChange)="cambiarTipo()">
-                @for (t of tipos; track t.valor) { <option [ngValue]="t.valor">{{ t.nombre }}</option> }
+              <select id="tarea-tipo-2" [(ngModel)]="form.tipo" name="tipo" (ngModelChange)="cambiarTipo()" [disabled]="editando()?.tipo === 'EMBOTELLADO'">
+                @for (t of tiposForm(); track t.valor) { <option [ngValue]="t.valor">{{ t.nombre }}</option> }
               </select>
             </div>
             <div class="form-group"><label for="tarea-fechaProgramada">Fecha y hora *</label>
@@ -220,13 +230,19 @@ function ahoraLocal(): string {
             </div>
           </div>
 
-          @if (form.tipo === 'EMBOTELLADO') {
+          @if (form.tipo === 'EMBOTELLADO' && !editando()) {
             <!-- El embotellado necesita barrica, tamaño y materiales con stock: lo calcula el asistente. -->
             <div class="alert alert-info">
               Los embotellados se programan desde el asistente, que calcula las botellas posibles con el vino, la barrica y los materiales elegidos.
             </div>
             <a class="btn btn-primary" routerLink="/embotellar" style="text-decoration:none">Ir al asistente de embotellado</a>
           } @else {
+            @if (form.tipo === 'EMBOTELLADO') {
+              <div class="form-group"><label for="tarea-cantidadBotellas">Botellas *</label>
+                <input id="tarea-cantidadBotellas" type="number" min="1" step="1" [(ngModel)]="form.cantidadBotellas" name="cantidadBotellas" required>
+                <small style="color:#666">De {{ editando()!.litrosPorBotella ?? 0.75 }} L, de {{ nombreVino(form.vinoId) }} en {{ nombreBarrica(form.barricaId) }}. Para cambiar el vino, el recipiente o los materiales, cancela la tarea y prográmala otra vez desde el asistente.</small>
+              </div>
+            } @else {
             <div class="form-group"><label for="tarea-barricaId">Recipiente *</label>
               <select id="tarea-barricaId" [(ngModel)]="form.barricaId" name="barricaId" required>
                 <option [ngValue]="null">-- Seleccione un recipiente --</option>
@@ -235,6 +251,7 @@ function ahoraLocal(): string {
                 }
               </select>
             </div>
+            }
             @if (form.tipo === 'LLENADO') {
               <div class="form-row">
                 <div class="form-group"><label for="tarea-vinoId">Vino *</label>
@@ -266,6 +283,7 @@ function ahoraLocal(): string {
               </div>
             }
             <div class="form-group"><label for="tarea-observaciones">Observaciones</label><textarea id="tarea-observaciones" [(ngModel)]="form.observaciones" name="observaciones" rows="2"></textarea></div>
+            @if (!editando()) {
             <fieldset class="repetir">
               <legend><label class="check"><input type="checkbox" [(ngModel)]="repetir" name="repetir"> Repetir</label></legend>
               @if (repetir) {
@@ -285,9 +303,10 @@ function ahoraLocal(): string {
                 <small style="color:#666">Se crea la primera ahora y cada siguiente cuando la anterior se completa o se cancela.</small>
               }
             </fieldset>
+            }
             @if (errorForm()) { <div class="alert alert-error" role="alert">{{ errorForm() }}</div> }
             <div style="display:flex; gap:8px; margin-top:16px">
-              <button type="submit" class="btn btn-primary" [disabled]="guardando() || !puedeGuardar()">Programar</button>
+              <button type="submit" class="btn btn-primary" [disabled]="guardando() || !puedeGuardar()">{{ editando() ? 'Guardar' : 'Programar' }}</button>
               <button type="button" class="btn btn-secondary" (click)="closeForm()">Cancelar</button>
             </div>
           }
@@ -308,11 +327,13 @@ function ahoraLocal(): string {
     .cal-dia.hoy .cal-numero { background: #6b2fa0; color: #fff; border-radius: 999px; display: inline-block; min-width: 22px; text-align: center; }
     .cal-numero { font-weight: 600; margin-bottom: 2px; }
     .cal-tarea { border-radius: 4px; padding: 1px 4px; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    button.cal-tarea { display: block; width: 100%; border: none; font: inherit; text-align: left; cursor: pointer; }
     .semana .cal-tarea { white-space: normal; }
     .leyenda { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
     .repetir { border: 1px solid #ddd; border-radius: 6px; padding: 6px 12px; margin-top: 8px; }
     .repetir legend { padding: 0 4px; }
     .check { display: inline-flex; gap: 6px; align-items: center; font-weight: 600; }
+    .check input { width: auto; flex: none; margin: 0; }
     @media (max-width: 600px) {
       .cal-dia { min-height: 56px; padding: 2px; font-size: 11px; }
       .cal-tarea { font-size: 10px; }
@@ -403,6 +424,8 @@ export class TareaListComponent implements OnInit {
   hasta: string | null = null;
 
   showForm = signal(false);
+  /** Tarea pendiente que se edita; nula al programar una nueva. */
+  readonly editando = signal<Tarea | null>(null);
   guardando = signal(false);
   errorForm = signal<string | null>(null);
   form: TareaForm = this.formVacio();
@@ -444,6 +467,19 @@ export class TareaListComponent implements OnInit {
   nombreVino(id: number | null): string {
     if (id === null) return '-';
     return this.vinos().find(v => v.id === id)?.nombre ?? `#${id}`;
+  }
+
+  tituloTarea(t: Tarea): string {
+    return [this.nombreEstado(t.estado), this.nombreBarrica(t.barricaId), t.observaciones].filter(Boolean).join(' · ');
+  }
+
+  /** Solo se tocan las pendientes, y solo el administrador. */
+  editable(t: Tarea): boolean { return t.estado === 'PENDIENTE' && this.auth.esAdmin(); }
+
+  /** Al editar otra tarea no se puede pasar a embotellado: sus datos los calcula el asistente. */
+  tiposForm() {
+    const e = this.editando();
+    return e && e.tipo !== 'EMBOTELLADO' ? TIPOS.filter(t => t.valor !== 'EMBOTELLADO') : TIPOS;
   }
 
   detalle(t: Tarea): string {
@@ -527,6 +563,7 @@ export class TareaListComponent implements OnInit {
   }
 
   openForm() {
+    this.editando.set(null);
     this.form = this.formVacio();
     this.repetir = false;
     this.cadaN = 1;
@@ -535,6 +572,16 @@ export class TareaListComponent implements OnInit {
     this.errorForm.set(null);
     this.cargarBarricas();  // los litros cambian al ejecutarse tareas
     this.showForm.set(true);
+  }
+
+  editar(t: Tarea) {
+    this.openForm();
+    this.editando.set(t);
+    this.form = {
+      tipo: t.tipo, fechaProgramada: t.fechaProgramada.slice(0, 16), barricaId: t.barricaId, vinoId: t.vinoId,
+      litros: t.litros, observaciones: t.observaciones, barricaDestinoId: t.barricaDestinoId ?? null,
+      cantidadBotellas: t.cantidadBotellas,
+    };
   }
 
   closeForm() { this.showForm.set(false); }
@@ -547,6 +594,7 @@ export class TareaListComponent implements OnInit {
   }
 
   puedeGuardar(): boolean {
+    if (this.form.tipo === 'EMBOTELLADO') return !!this.form.fechaProgramada && !!this.form.cantidadBotellas;
     return !!this.form.fechaProgramada && !!this.form.barricaId && (this.form.tipo !== 'LLENADO' || !!this.form.vinoId)
       && (this.form.tipo !== 'TRASIEGO' || (!!this.form.barricaDestinoId && this.form.barricaDestinoId !== this.form.barricaId));
   }
@@ -554,6 +602,8 @@ export class TareaListComponent implements OnInit {
   guardar() {
     this.guardando.set(true);
     this.errorForm.set(null);
+    const editada = this.editando();
+    if (editada) { this.guardarEdicion(editada); return; }
     const peticion: Observable<unknown> = this.repetir
       ? this.api.post<Regla>('tareas/recurrentes', { tarea: this.form, cadaN: this.cadaN, unidad: this.unidad, hasta: this.repetirHasta || null })
       : this.api.post<Tarea>('tareas', this.form);
@@ -570,6 +620,27 @@ export class TareaListComponent implements OnInit {
       error: err => {
         this.guardando.set(false);
         this.errorForm.set(mensajeError(err, 'No se pudo programar la tarea'));
+      }
+    });
+  }
+
+  private guardarEdicion(t: Tarea) {
+    // El embotellado conserva los materiales y el tamaño con los que se programó.
+    const embotellado = t.tipo === 'EMBOTELLADO' ? {
+      litrosPorBotella: t.litrosPorBotella, corchoId: t.corchoId, canulaId: t.canulaId,
+      etiquetaDelanteraId: t.etiquetaDelanteraId, etiquetaTraseraId: t.etiquetaTraseraId,
+    } : {};
+    this.api.put<Tarea>(`tareas/${t.id}`, { ...this.form, ...embotellado }).subscribe({
+      next: r => {
+        this.guardando.set(false);
+        this.closeForm();
+        this.aviso.set(`Tarea cambiada: ${this.nombreTipo(r.tipo).toLowerCase()} el ${new Date(r.fechaProgramada).toLocaleString()}.`);
+        this.load(this.currentPage(), false);
+      },
+      // 409 si el planificador la ejecutó mientras se editaba.
+      error: err => {
+        this.guardando.set(false);
+        this.errorForm.set(mensajeError(err, 'No se pudo cambiar la tarea'));
       }
     });
   }
@@ -597,7 +668,7 @@ export class TareaListComponent implements OnInit {
   }
 
   private formVacio(): TareaForm {
-    return { tipo: 'LLENADO', fechaProgramada: ahoraLocal(), barricaId: null, vinoId: null, litros: null, observaciones: null, barricaDestinoId: null };
+    return { tipo: 'LLENADO', fechaProgramada: ahoraLocal(), barricaId: null, vinoId: null, litros: null, observaciones: null, barricaDestinoId: null, cantidadBotellas: null };
   }
 
   private cargarReglas() {

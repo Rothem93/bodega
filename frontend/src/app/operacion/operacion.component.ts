@@ -9,9 +9,11 @@ import { ConfirmacionService } from '../shared/confirmacion.service';
 import { CatalogoOpcionesService } from '../shared/catalogo-opciones.service';
 import { unidadProducto } from '../shared/stock';
 
-interface Recipiente { id: number; nombre: string; capacidad: number; cantidad: number; vinoId: number | null; }
+interface Recipiente { id: number; nombre: string; tipoRecipiente: string; capacidad: number; cantidad: number; vinoId: number | null; }
 interface Vino { id: number; nombre: string; }
 interface Destino { barricaId: number | null; litros: number | null; }
+/** Recipientes en los que se añaden productos enológicos (el backend rechaza las tinas). */
+const TRATABLES: Record<string, string> = { BARRICA: 'Barrica', DEPOSITO: 'Depósito' };
 type Modo = 'TRASIEGO' | 'RELLENO' | 'MERMA' | 'COUPAGE' | 'TRATAMIENTO';
 interface Producto { id: number; nombre: string; cantidad: number; unidad: string; fechaCaducidad: string | null; }
 interface Operacion {
@@ -181,19 +183,19 @@ export function sumarLitros(valores: (number | null)[]): number {
           </div>
         </div>
         <fieldset class="destinos">
-          <legend>Recipientes que se tratan</legend>
+          <legend>Barricas y depósitos que se tratan</legend>
           <div class="acciones-destinos" style="margin-bottom:6px">
             <button type="button" class="btn btn-secondary btn-sm" (click)="marcarTodos(true)">Todos</button>
             <button type="button" class="btn btn-secondary btn-sm" (click)="marcarTodos(false)">Ninguno</button>
           </div>
-          @for (r of conVino(); track r.id) {
+          @for (r of tratables(); track r.id) {
             <label class="check">
               <input type="checkbox" [checked]="tratados().has(r.id)" (change)="alternar(r.id)">
-              <span>{{ r.nombre }} · {{ r.cantidad }} L · {{ nombreVino(r.vinoId) }}</span>
+              <span>{{ r.nombre }} · {{ nombreTratable(r) }} · {{ r.cantidad }} L · {{ nombreVino(r.vinoId) }}</span>
               @if (tratados().has(r.id) && dosisPara(r) !== null) { <span class="dosis">{{ dosisPara(r) }} {{ simboloProducto() }}</span> }
             </label>
           } @empty {
-            <p class="ayuda">No hay recipientes con vino.</p>
+            <p class="ayuda">No hay barricas ni depósitos con vino.</p>
           }
         </fieldset>
         <div class="form-group">
@@ -326,6 +328,7 @@ export function sumarLitros(valores: (number | null)[]): number {
     .resumen { font-size: 14px; margin: 4px 0 12px; }
     .mezcla { list-style: none; margin: 10px 0 0; padding: 8px 0 0; border-top: 1px dashed #ddd; }
     .check { display: flex; gap: 8px; align-items: center; padding: 4px 0; font-weight: normal; }
+    .check input { width: auto; flex: none; margin: 0; }
     .check .dosis { margin-left: auto; color: #555; font-size: 13px; }
     .detalle { font-size: 12px; color: #666; }
     .mezcla li { display: flex; justify-content: space-between; gap: 12px; font-size: 14px; }
@@ -368,12 +371,13 @@ export class OperacionComponent {
     RELLENO: 'Completa recipientes que han perdido vino (evaporación) con el mismo vino de otro.',
     MERMA: 'Apunta el vino perdido de un recipiente: evaporación, derrame o posos.',
     COUPAGE: 'Mezcla vino de varios recipientes en un vino nuevo (o uno ya existente). Los destinos deben estar vacíos o tener ese vino.',
-    TRATAMIENTO: 'Añade un producto enológico a uno o varios recipientes: la cantidad sale de los litros de cada uno y la dosis por hectolitro.',
+    TRATAMIENTO: 'Añade un producto enológico a una o varias barricas o depósitos: la cantidad sale de los litros de cada uno y la dosis por hectolitro.',
   })[this.modo()]);
   readonly textoBoton = computed(() => ({ TRASIEGO: 'Trasegar', RELLENO: 'Rellenar', MERMA: 'Apuntar merma', COUPAGE: 'Mezclar', TRATAMIENTO: 'Tratar' })[this.modo()]);
 
   // Tratamiento
   readonly productos = signal<Producto[]>([]);
+  readonly tratables = computed(() => this.conVino().filter(r => r.tipoRecipiente in TRATABLES));
   readonly tratados = signal<Set<number>>(new Set());
   productoId: number | null = null;
   dosis: number | null = null;
@@ -382,7 +386,7 @@ export class OperacionComponent {
   readonly simboloProducto = computed(() => unidadProducto(this.producto()?.unidad).simbolo);
   readonly totalTratamiento = computed(() => {
     this.version();
-    return sumarLitros(this.conVino().filter(r => this.tratados().has(r.id)).map(r => this.dosisPara(r)));
+    return sumarLitros(this.tratables().filter(r => this.tratados().has(r.id)).map(r => this.dosisPara(r)));
   });
 
   // Coupage
@@ -441,6 +445,8 @@ export class OperacionComponent {
     if (id === null) return '-';
     return this.recipientes().find(r => r.id === id)?.nombre ?? `#${id}`;
   }
+
+  nombreTratable(r: Recipiente): string { return TRATABLES[r.tipoRecipiente]; }
 
   libre(r: Recipiente): number { return this.redondear(r.capacidad - r.cantidad); }
   redondear(n: number): number { return Math.round(n * 1000) / 1000; }
@@ -544,7 +550,7 @@ export class OperacionComponent {
     this.tratados.update(s => { const n = new Set(s); n.has(id) ? n.delete(id) : n.add(id); return n; });
   }
 
-  marcarTodos(todos: boolean) { this.tratados.set(new Set(todos ? this.conVino().map(r => r.id) : [])); }
+  marcarTodos(todos: boolean) { this.tratados.set(new Set(todos ? this.tratables().map(r => r.id) : [])); }
 
   async tratar() {
     const p = this.producto();
